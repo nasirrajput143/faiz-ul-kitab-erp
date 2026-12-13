@@ -6,6 +6,7 @@ import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/confirm_delete_dialog.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/datasources/timetable_remote_datasource.dart';
@@ -28,17 +29,28 @@ class TimetableSchedulePage extends StatefulWidget {
 }
 
 class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
-  final TimetableRemoteDataSource _timetableDataSource = TimetableRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
+  final TimetableRemoteDataSource _timetableDataSource =
+      TimetableRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
 
   bool _isLoading = true;
   String? _errorMessage;
   List<TimetableModel> _entries = [];
   String _activeDay = 'Monday';
   String _scheduleTitle = 'Class Schedule / شیڈول';
+  bool _canDelete = false;
 
-  final List<String> _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sunday'];
+  final List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Saturday',
+    'Sunday'
+  ];
 
   @override
   void initState() {
@@ -57,30 +69,38 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
       String email = '';
       if (authState is AuthenticatedState) {
         email = authState.user.email;
+        // Delete is admin/principal only (matches the RLS delete policy).
+        _canDelete = authState.user.role.name == 'admin' ||
+            authState.user.role.name == 'principal';
       }
 
       List<TimetableModel> list = [];
 
       if (widget.departmentOverride != null) {
         _scheduleTitle = widget.departmentOverride!;
-        list = await _timetableDataSource.getTimetableForDepartment(widget.departmentOverride!);
+        list = await _timetableDataSource
+            .getTimetableForDepartment(widget.departmentOverride!);
       } else if (widget.teacherOverride != null) {
         _scheduleTitle = 'Ustad Schedule (${widget.teacherOverride})';
-        list = await _timetableDataSource.getTimetableForTeacher(widget.teacherOverride!);
+        list = await _timetableDataSource
+            .getTimetableForTeacher(widget.teacherOverride!);
       } else {
         // Dynamic Role-based auto resolution
         final teacher = await _teacherDataSource.getTeacherByEmail(email);
         if (teacher != null) {
           _scheduleTitle = 'Ustad Schedule (${teacher.name})';
-          list = await _timetableDataSource.getTimetableForTeacher(teacher.name);
+          list =
+              await _timetableDataSource.getTimetableForTeacher(teacher.name);
         } else {
           final student = await _studentDataSource.getStudentByEmail(email);
           if (student != null) {
             _scheduleTitle = '${student.gradeOrDepartment} Class Schedule';
-            list = await _timetableDataSource.getTimetableForDepartment(student.gradeOrDepartment);
+            list = await _timetableDataSource
+                .getTimetableForDepartment(student.gradeOrDepartment);
           } else {
             _scheduleTitle = 'General Madrasa Schedule';
-            list = await _timetableDataSource.getTimetableForDepartment('Hifz-ul-Quran');
+            list = await _timetableDataSource
+                .getTimetableForDepartment('Hifz-ul-Quran');
           }
         }
       }
@@ -101,10 +121,39 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
     }
   }
 
+  Future<void> _deleteEntry(TimetableModel entry) async {
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete Timetable Entry?',
+      message:
+          '${entry.periodName} (${entry.subject}, ${entry.dayOfWeek}) will be permanently deleted.',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await _timetableDataSource.deleteTimetableEntry(entry.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Timetable entry deleted.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadTimetable();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dayEntries = _entries.where((e) => e.dayOfWeek.toLowerCase() == _activeDay.toLowerCase()).toList();
+    final dayEntries = _entries
+        .where((e) => e.dayOfWeek.toLowerCase() == _activeDay.toLowerCase())
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -164,14 +213,16 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
                             urduLabel: 'طلباء ڈائری',
                             icon: Icons.book_rounded,
                             color: Colors.indigo.shade600,
-                            onTap: () => context.pushNamed(RouteNames.studentDiary),
+                            onTap: () =>
+                                context.pushNamed(RouteNames.studentDiary),
                           ),
                           ShortcutItem(
                             label: 'Faculty Directory',
                             urduLabel: 'اساتذہ ڈائریکٹری',
                             icon: Icons.badge_rounded,
                             color: Colors.teal.shade700,
-                            onTap: () => context.pushNamed(RouteNames.teachersList),
+                            onTap: () =>
+                                context.pushNamed(RouteNames.teachersList),
                           ),
                         ],
                       ),
@@ -196,11 +247,16 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
                               child: ChoiceChip(
                                 label: Text(day),
                                 selected: isSelected,
-                                onSelected: (_) => setState(() => _activeDay = day),
+                                onSelected: (_) =>
+                                    setState(() => _activeDay = day),
                                 selectedColor: AppColors.primary,
                                 labelStyle: TextStyle(
-                                  color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : theme.textTheme.bodyMedium?.color,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                             );
@@ -216,11 +272,13 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: dayEntries.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             final item = dayEntries[index];
                             return Card(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
                               elevation: 1.5,
                               child: Padding(
                                 padding: const EdgeInsets.all(16.0),
@@ -230,49 +288,88 @@ class _TimetableSchedulePageState extends State<TimetableSchedulePage> {
                                     Container(
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: AppColors.primary.withOpacity(0.12),
+                                        color:
+                                            AppColors.primary.withOpacity(0.12),
                                         borderRadius: BorderRadius.circular(14),
                                       ),
-                                      child: const Icon(Icons.access_time_filled_rounded, color: AppColors.primary, size: 24),
+                                      child: const Icon(
+                                          Icons.access_time_filled_rounded,
+                                          color: AppColors.primary,
+                                          size: 24),
                                     ),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
                                             children: [
                                               Text(
                                                 item.periodName,
-                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 16),
                                               ),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.accent.withOpacity(0.2),
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  color: AppColors.accent
+                                                      .withOpacity(0.2),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
                                                 ),
                                                 child: Text(
                                                   item.roomNumber,
-                                                  style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold, fontSize: 11),
+                                                  style: const TextStyle(
+                                                      color:
+                                                          AppColors.primaryDark,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 11),
                                                 ),
                                               ),
+                                              if (_canDelete)
+                                                IconButton(
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .delete_outline_rounded,
+                                                    color: Colors.red,
+                                                  ),
+                                                  tooltip:
+                                                      'Delete timetable entry',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  onPressed: () =>
+                                                      _deleteEntry(item),
+                                                ),
                                             ],
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             '${item.startTime} - ${item.endTime}',
-                                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),
+                                            style: const TextStyle(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13),
                                           ),
                                           const SizedBox(height: 6),
                                           Text(
                                             item.subject,
-                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14),
                                           ),
                                           Text(
                                             'Teacher: ${item.teacherName}',
-                                            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                            style: TextStyle(
+                                                color: Colors.grey.shade600,
+                                                fontSize: 12),
                                           ),
                                         ],
                                       ),

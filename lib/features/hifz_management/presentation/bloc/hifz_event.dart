@@ -17,3 +17,11 @@ class SaveHifzRecordEvent extends HifzEvent {
   @override
   List<Object?> get props => [record];
 }
+
+class DeleteHifzRecordEvent extends HifzEvent {
+  final String recordId;
+  const DeleteHifzRecordEvent(this.recordId);
+
+  @override
+  List<Object?> get props => [recordId];
+}

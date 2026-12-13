@@ -6,6 +6,7 @@ import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/confirm_delete_dialog.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/academic_diary/data/datasources/diary_remote_datasource.dart';
@@ -28,12 +29,14 @@ class StudentDiaryPage extends StatefulWidget {
 
 class _StudentDiaryPageState extends State<StudentDiaryPage> {
   final DiaryRemoteDataSource _diaryDataSource = DiaryRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
 
   bool _isLoading = true;
   String? _errorMessage;
   List<StudentDiaryModel> _entries = [];
   String _displayName = 'Student Diary / ڈائری';
+  bool _canDelete = false;
 
   @override
   void initState() {
@@ -48,14 +51,23 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
     });
 
     try {
+      // Delete is admin/principal only (matches the RLS delete policy).
+      final roleState = context.read<AuthBloc>().state;
+      _canDelete = roleState is AuthenticatedState &&
+          (roleState.user.role.name == 'admin' ||
+              roleState.user.role.name == 'principal');
+
       String rollNumber = widget.studentRollNumberOverride ?? '';
 
       if (rollNumber.isEmpty) {
         final authState = context.read<AuthBloc>().state;
         if (authState is AuthenticatedState) {
-          final student = await _studentDataSource.getStudentByEmail(authState.user.email);
+          final student =
+              await _studentDataSource.getStudentByEmail(authState.user.email);
           rollNumber = student?.rollNumber ?? 'FAIZ-2024-001';
-          _displayName = student != null ? '${student.fullName} (${student.rollNumber})' : 'Student Diary';
+          _displayName = student != null
+              ? '${student.fullName} (${student.rollNumber})'
+              : 'Student Diary';
         } else {
           rollNumber = 'FAIZ-2024-001';
         }
@@ -77,6 +89,33 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
           _errorMessage = e.toString();
           _isLoading = false;
         });
+      }
+    }
+  }
+
+  Future<void> _deleteEntry(StudentDiaryModel entry) async {
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete Diary Entry?',
+      message:
+          'The ${entry.subject} diary entry for ${entry.studentName} will be permanently deleted.',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await _diaryDataSource.deleteDiaryEntry(entry.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Diary entry deleted.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadDiary();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
       }
     }
   }
@@ -142,14 +181,16 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                             urduLabel: 'کلاس ٹائم ٹیبل',
                             icon: Icons.schedule_rounded,
                             color: Colors.indigo.shade600,
-                            onTap: () => context.pushNamed(RouteNames.timetableSchedule),
+                            onTap: () =>
+                                context.pushNamed(RouteNames.timetableSchedule),
                           ),
                           ShortcutItem(
                             label: 'Exam Results',
                             urduLabel: 'امتحانی نتائج',
                             icon: Icons.grade_rounded,
                             color: Colors.teal.shade700,
-                            onTap: () => context.pushNamed(RouteNames.academicResults),
+                            onTap: () =>
+                                context.pushNamed(RouteNames.academicResults),
                           ),
                         ],
                       ),
@@ -169,16 +210,20 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                             padding: const EdgeInsets.all(32.0),
                             child: Column(
                               children: [
-                                Icon(Icons.assignment_turned_in_rounded, size: 48, color: Colors.grey.shade400),
+                                Icon(Icons.assignment_turned_in_rounded,
+                                    size: 48, color: Colors.grey.shade400),
                                 const SizedBox(height: 12),
                                 const Text(
                                   'No Diary Entries Found',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
                                 ),
                                 const SizedBox(height: 4),
                                 const Text(
                                   'No homework or classwork recorded for today.',
-                                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                                  style: TextStyle(
+                                      color: Colors.grey, fontSize: 12),
                                 ),
                               ],
                             ),
@@ -189,11 +234,13 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: _entries.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 14),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 14),
                           itemBuilder: (context, index) {
                             final item = _entries[index];
                             return Card(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
                               elevation: 1.5,
                               child: Padding(
                                 padding: const EdgeInsets.all(16.0),
@@ -201,35 +248,69 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Row(
                                           children: [
                                             Container(
                                               padding: const EdgeInsets.all(8),
                                               decoration: BoxDecoration(
-                                                color: AppColors.primary.withOpacity(0.12),
-                                                borderRadius: BorderRadius.circular(10),
+                                                color: AppColors.primary
+                                                    .withOpacity(0.12),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
-                                              child: const Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 20),
+                                              child: const Icon(
+                                                  Icons.menu_book_rounded,
+                                                  color: AppColors.primary,
+                                                  size: 20),
                                             ),
                                             const SizedBox(width: 10),
                                             Text(
                                               item.subject,
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16),
                                             ),
                                           ],
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.accent.withOpacity(0.2),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '${item.date.day}/${item.date.month}/${item.date.year}',
-                                            style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold, fontSize: 11),
-                                          ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.accent
+                                                    .withOpacity(0.2),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '${item.date.day}/${item.date.month}/${item.date.year}',
+                                                style: const TextStyle(
+                                                    color:
+                                                        AppColors.primaryDark,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11),
+                                              ),
+                                            ),
+                                            if (_canDelete)
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: Colors.red,
+                                                ),
+                                                tooltip: 'Delete diary entry',
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                onPressed: () =>
+                                                    _deleteEntry(item),
+                                              ),
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -244,16 +325,22 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           const Text(
                                             'Classwork / کلاس کا کام:',
-                                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 12),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.blue,
+                                                fontSize: 12),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             item.classwork,
-                                            style: const TextStyle(fontSize: 13, color: Colors.black87),
+                                            style: const TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.black87),
                                           ),
                                         ],
                                       ),
@@ -269,32 +356,44 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Homework / گھر کا کام:',
-                                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900, fontSize: 12),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.amber.shade900,
+                                                fontSize: 12),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             item.homework,
-                                            style: const TextStyle(fontSize: 13, color: Colors.black87),
+                                            style: const TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.black87),
                                           ),
                                         ],
                                       ),
                                     ),
 
-                                    if (item.teacherRemarks != null && item.teacherRemarks!.isNotEmpty) ...[
+                                    if (item.teacherRemarks != null &&
+                                        item.teacherRemarks!.isNotEmpty) ...[
                                       const SizedBox(height: 10),
                                       Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          const Icon(Icons.comment_rounded, size: 16, color: Colors.teal),
+                                          const Icon(Icons.comment_rounded,
+                                              size: 16, color: Colors.teal),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
                                               'Ustad Remarks: ${item.teacherRemarks}',
-                                              style: TextStyle(color: Colors.teal.shade800, fontSize: 12, fontWeight: FontWeight.w500),
+                                              style: TextStyle(
+                                                  color: Colors.teal.shade800,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500),
                                             ),
                                           ),
                                         ],
@@ -304,15 +403,20 @@ class _StudentDiaryPageState extends State<StudentDiaryPage> {
                                     const Divider(height: 1),
                                     const SizedBox(height: 6),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Teacher: ${item.teacherName}',
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                                          style: TextStyle(
+                                              color: Colors.grey.shade600,
+                                              fontSize: 11),
                                         ),
                                         Text(
                                           item.department,
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                                          style: TextStyle(
+                                              color: Colors.grey.shade600,
+                                              fontSize: 11),
                                         ),
                                       ],
                                     ),

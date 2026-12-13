@@ -5,27 +5,27 @@ abstract class SettingsLocalDataSource {
   Future<void> updateSettings(InstitutionSettingsModel settings);
 }
 
+/// In-memory settings store with NO seed/demo data.
+///
+/// Phase 2: the app reads settings from Supabase. This local store only
+/// exists for tests and for repository constructions without a remote
+/// datasource; it starts from [defaultInstitutionSettings] so demo
+/// address/phone values can never leak into the real app. Tests may pass
+/// [initialSettings] to seed it explicitly.
 class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
-  InstitutionSettingsModel _settings = const InstitutionSettingsModel(
-    institutionName: 'Jamia Faiz-ul-Kitab Educational Complex',
-    address: 'Block A, Madina Town, Lahore, Pakistan',
-    contactPhone: '+92 42 35889900',
-    email: 'info@faizulkitab.edu.pk',
-    academicYear: '1447-1448 AH (2026-2027)',
-    isDarkMode: false,
-    language: 'Urdu / English',
-    autoBackupEnabled: true,
-  );
+  InstitutionSettingsModel _settings;
+
+  SettingsLocalDataSourceImpl({
+    InstitutionSettingsModel initialSettings = defaultInstitutionSettings,
+  }) : _settings = initialSettings;
 
   @override
   Future<InstitutionSettingsModel> getSettings() async {
-    await Future.delayed(const Duration(milliseconds: 150));
     return _settings;
   }
 
   @override
   Future<void> updateSettings(InstitutionSettingsModel settings) async {
-    await Future.delayed(const Duration(milliseconds: 150));
     _settings = settings;
   }
 }

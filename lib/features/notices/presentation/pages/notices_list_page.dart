@@ -5,6 +5,7 @@ import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/confirm_delete_dialog.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/notices/data/datasources/notices_remote_datasource.dart';
@@ -22,9 +23,12 @@ class NoticesListPage extends StatefulWidget {
 }
 
 class _NoticesListPageState extends State<NoticesListPage> {
-  final NoticesRemoteDataSource _noticesDataSource = NoticesRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
+  final NoticesRemoteDataSource _noticesDataSource =
+      NoticesRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -64,7 +68,8 @@ class _NoticesListPageState extends State<NoticesListPage> {
         dept = teacher?.department;
       }
 
-      final list = await _noticesDataSource.getNoticesForRole(role: role, department: dept);
+      final list = await _noticesDataSource.getNoticesForRole(
+          role: role, department: dept);
 
       if (mounted) {
         setState(() {
@@ -78,6 +83,34 @@ class _NoticesListPageState extends State<NoticesListPage> {
           _errorMessage = e.toString();
           _isLoading = false;
         });
+      }
+    }
+  }
+
+  // _canCreateNotice is admin/principal, which is also who RLS allows
+  // to delete notices.
+  Future<void> _deleteNotice(NoticeModel notice) async {
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete Notice?',
+      message: '"${notice.title}" will be permanently deleted.',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await _noticesDataSource.deleteNotice(notice.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notice deleted.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadNotices();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
       }
     }
   }
@@ -99,12 +132,19 @@ class _NoticesListPageState extends State<NoticesListPage> {
     final theme = Theme.of(context);
     final filteredNotices = _selectedCategory == 'All'
         ? _notices
-        : _notices.where((n) => n.category.toLowerCase() == _selectedCategory.toLowerCase()).toList();
+        : _notices
+            .where((n) =>
+                n.category.toLowerCase() == _selectedCategory.toLowerCase())
+            .toList();
 
-    final academicCount = _notices.where((n) => n.category.toLowerCase() == 'academic').length;
-    final hifzCount = _notices.where((n) => n.category.toLowerCase() == 'hifz').length;
-    final financeCount = _notices.where((n) => n.category.toLowerCase() == 'finance').length;
-    final generalCount = _notices.where((n) => n.category.toLowerCase() == 'general').length;
+    final academicCount =
+        _notices.where((n) => n.category.toLowerCase() == 'academic').length;
+    final hifzCount =
+        _notices.where((n) => n.category.toLowerCase() == 'hifz').length;
+    final financeCount =
+        _notices.where((n) => n.category.toLowerCase() == 'finance').length;
+    final generalCount =
+        _notices.where((n) => n.category.toLowerCase() == 'general').length;
 
     return Scaffold(
       appBar: AppBar(
@@ -139,7 +179,8 @@ class _NoticesListPageState extends State<NoticesListPage> {
                     children: [
                       const PortalHeroHeader(
                         title: 'Announcements & Broadcasts',
-                        subtitle: 'Official Madrasa Communications & Notifications',
+                        subtitle:
+                            'Official Madrasa Communications & Notifications',
                         roleBadge: 'COMMUNICATION / نوٹس بورڈ',
                         icon: Icons.notifications_active_rounded,
                       ),
@@ -159,41 +200,56 @@ class _NoticesListPageState extends State<NoticesListPage> {
                             label: 'All Notices',
                             urduLabel: 'تمام اعلانات',
                             icon: Icons.campaign_rounded,
-                            color: _selectedCategory == 'All' ? AppColors.primary : Colors.teal.shade700,
+                            color: _selectedCategory == 'All'
+                                ? AppColors.primary
+                                : Colors.teal.shade700,
                             badgeText: '${_notices.length}',
-                            onTap: () => setState(() => _selectedCategory = 'All'),
+                            onTap: () =>
+                                setState(() => _selectedCategory = 'All'),
                           ),
                           ShortcutItem(
                             label: 'Academic Notices',
                             urduLabel: 'تعلیمی اعلانات',
                             icon: Icons.menu_book_rounded,
-                            color: _selectedCategory == 'Academic' ? Colors.indigo : Colors.indigo.shade600,
+                            color: _selectedCategory == 'Academic'
+                                ? Colors.indigo
+                                : Colors.indigo.shade600,
                             badgeText: '$academicCount',
-                            onTap: () => setState(() => _selectedCategory = 'Academic'),
+                            onTap: () =>
+                                setState(() => _selectedCategory = 'Academic'),
                           ),
                           ShortcutItem(
                             label: 'Hifz Dept Notices',
                             urduLabel: 'شعبہ حفظ',
                             icon: Icons.auto_stories_rounded,
-                            color: _selectedCategory == 'Hifz' ? AppColors.accent : const Color(0xFFD4AF37),
+                            color: _selectedCategory == 'Hifz'
+                                ? AppColors.accent
+                                : const Color(0xFFD4AF37),
                             badgeText: '$hifzCount',
-                            onTap: () => setState(() => _selectedCategory = 'Hifz'),
+                            onTap: () =>
+                                setState(() => _selectedCategory = 'Hifz'),
                           ),
                           ShortcutItem(
                             label: 'Finance & Fees',
                             urduLabel: 'فیس و مالیات',
                             icon: Icons.receipt_long_rounded,
-                            color: _selectedCategory == 'Finance' ? Colors.green.shade800 : Colors.green.shade600,
+                            color: _selectedCategory == 'Finance'
+                                ? Colors.green.shade800
+                                : Colors.green.shade600,
                             badgeText: '$financeCount',
-                            onTap: () => setState(() => _selectedCategory = 'Finance'),
+                            onTap: () =>
+                                setState(() => _selectedCategory = 'Finance'),
                           ),
                           ShortcutItem(
                             label: 'General & Admin',
                             urduLabel: 'عمومی و انتظامی',
                             icon: Icons.info_outline_rounded,
-                            color: _selectedCategory == 'General' ? Colors.purple : Colors.purple.shade700,
+                            color: _selectedCategory == 'General'
+                                ? Colors.purple
+                                : Colors.purple.shade700,
                             badgeText: '$generalCount',
-                            onTap: () => setState(() => _selectedCategory = 'General'),
+                            onTap: () =>
+                                setState(() => _selectedCategory = 'General'),
                           ),
                           if (_canCreateNotice)
                             ShortcutItem(
@@ -202,7 +258,8 @@ class _NoticesListPageState extends State<NoticesListPage> {
                               icon: Icons.add_alert_rounded,
                               color: AppColors.primary,
                               onTap: () async {
-                                await context.pushNamed(RouteNames.noticeManage);
+                                await context
+                                    .pushNamed(RouteNames.noticeManage);
                                 _loadNotices();
                               },
                             )
@@ -212,7 +269,8 @@ class _NoticesListPageState extends State<NoticesListPage> {
                               urduLabel: 'اطلاعات',
                               icon: Icons.notifications_none_rounded,
                               color: Colors.blueGrey,
-                              onTap: () => setState(() => _selectedCategory = 'All'),
+                              onTap: () =>
+                                  setState(() => _selectedCategory = 'All'),
                             ),
                         ],
                       ),
@@ -230,9 +288,11 @@ class _NoticesListPageState extends State<NoticesListPage> {
                           ),
                           if (_selectedCategory != 'All')
                             TextButton.icon(
-                              icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                              icon: const Icon(Icons.filter_alt_off_rounded,
+                                  size: 16),
                               label: const Text('Show All'),
-                              onPressed: () => setState(() => _selectedCategory = 'All'),
+                              onPressed: () =>
+                                  setState(() => _selectedCategory = 'All'),
                             ),
                         ],
                       ),
@@ -244,16 +304,20 @@ class _NoticesListPageState extends State<NoticesListPage> {
                             padding: const EdgeInsets.all(32.0),
                             child: Column(
                               children: [
-                                Icon(Icons.mark_email_read_rounded, size: 50, color: Colors.grey.shade400),
+                                Icon(Icons.mark_email_read_rounded,
+                                    size: 50, color: Colors.grey.shade400),
                                 const SizedBox(height: 12),
                                 Text(
                                   'No Notices Found for $_selectedCategory',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
                                 ),
                                 const SizedBox(height: 6),
                                 const Text(
                                   'All caught up! No recent notifications in this category.',
-                                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                                  style: TextStyle(
+                                      color: Colors.grey, fontSize: 13),
                                 ),
                               ],
                             ),
@@ -264,13 +328,16 @@ class _NoticesListPageState extends State<NoticesListPage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: filteredNotices.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 14),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 14),
                           itemBuilder: (context, index) {
                             final item = filteredNotices[index];
-                            final priorityColor = _getPriorityColor(item.priority);
+                            final priorityColor =
+                                _getPriorityColor(item.priority);
 
                             return Card(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
                               elevation: 1.5,
                               child: Padding(
                                 padding: const EdgeInsets.all(16.0),
@@ -278,13 +345,17 @@ class _NoticesListPageState extends State<NoticesListPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: priorityColor.withOpacity(0.12),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color:
+                                                priorityColor.withOpacity(0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
                                           ),
                                           child: Text(
                                             item.priority.toUpperCase(),
@@ -296,10 +367,12 @@ class _NoticesListPageState extends State<NoticesListPage> {
                                           ),
                                         ),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
                                             color: Colors.grey.shade200,
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                           ),
                                           child: Text(
                                             item.category,
@@ -310,20 +383,35 @@ class _NoticesListPageState extends State<NoticesListPage> {
                                             ),
                                           ),
                                         ),
+                                        if (_canCreateNotice)
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              color: Colors.red,
+                                            ),
+                                            tooltip: 'Delete notice',
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () =>
+                                                _deleteNotice(item),
+                                          ),
                                       ],
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
                                       item.title,
-                                      style: theme.textTheme.titleMedium?.copyWith(
+                                      style:
+                                          theme.textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
                                       item.content,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color: theme.textTheme.bodyMedium?.color
+                                            ?.withOpacity(0.85),
                                         height: 1.4,
                                       ),
                                     ),
@@ -331,15 +419,20 @@ class _NoticesListPageState extends State<NoticesListPage> {
                                     const Divider(height: 1),
                                     const SizedBox(height: 8),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'By: ${item.authorName}',
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                          style: TextStyle(
+                                              color: Colors.grey.shade600,
+                                              fontSize: 12),
                                         ),
                                         Text(
                                           '${item.createdAt.day}/${item.createdAt.month}/${item.createdAt.year}',
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                          style: TextStyle(
+                                              color: Colors.grey.shade600,
+                                              fontSize: 12),
                                         ),
                                       ],
                                     ),

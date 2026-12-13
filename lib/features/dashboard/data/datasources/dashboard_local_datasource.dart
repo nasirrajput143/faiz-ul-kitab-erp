@@ -4,32 +4,34 @@ abstract class DashboardLocalDataSource {
   Future<DashboardStatsModel> getDashboardStats();
 }
 
+/// Honest zero stats: what an empty madrasa looks like.
+const DashboardStatsModel zeroDashboardStats = DashboardStatsModel(
+  totalStudents: 0,
+  totalStaff: 0,
+  studentAttendancePercentage: 0,
+  staffAttendancePercentage: 0,
+  monthlyFeeCollected: 0,
+  outstandingFees: 0,
+  hifzStudentsCount: 0,
+  hifzCompletionsThisMonth: 0,
+  recentActivities: [],
+  notices: [],
+);
+
+/// In-memory dashboard store with NO seed/demo data.
+///
+/// Phase 2: the app aggregates dashboard stats from Supabase. This local
+/// store only exists for tests and for repository constructions without a
+/// remote datasource; it returns [zeroDashboardStats] so demo numbers can
+/// never leak into the real app. Tests may pass [initialStats] to seed it
+/// explicitly.
 class DashboardLocalDataSourceImpl implements DashboardLocalDataSource {
+  final DashboardStatsModel initialStats;
+
+  DashboardLocalDataSourceImpl({this.initialStats = zeroDashboardStats});
+
   @override
   Future<DashboardStatsModel> getDashboardStats() async {
-    // Simulate latency
-    await Future.delayed(const Duration(milliseconds: 300));
-    return const DashboardStatsModel(
-      totalStudents: 850,
-      totalStaff: 42,
-      studentAttendancePercentage: 94.5,
-      staffAttendancePercentage: 98.0,
-      monthlyFeeCollected: 1250000.0,
-      outstandingFees: 145000.0,
-      hifzStudentsCount: 120,
-      hifzCompletionsThisMonth: 14,
-      recentActivities: [
-        'New student admission: Muhammad Ahmed (Grade 5 / Hifz Dept)',
-        'Monthly fee receipt generated for Roll #1042',
-        'Staff attendance finalized by Principal Office',
-        'Hifz Sabqi evaluation recorded for Halqa B',
-        'Parent-teacher meeting scheduled for Friday',
-      ],
-      notices: [
-        'Annual Mid-term Examinations start from 1st of next month.',
-        'Hifz Department special Manzil revision test on Thursday.',
-        'Staff meeting at 03:00 PM in Executive Conference Room.',
-      ],
-    );
+    return initialStats;
   }
 }

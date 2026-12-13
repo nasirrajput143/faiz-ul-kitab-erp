@@ -18,6 +18,7 @@ import 'package:faiz_ul_kitab/features/reports_management/domain/entities/report
 import 'package:faiz_ul_kitab/features/reports_management/presentation/pages/report_detail_page.dart';
 import 'package:faiz_ul_kitab/features/reports_management/presentation/pages/reports_overview_page.dart';
 import 'package:faiz_ul_kitab/features/settings_management/presentation/pages/settings_page.dart';
+import 'package:faiz_ul_kitab/features/account_management/presentation/pages/account_management_page.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/pages/student_admission_page.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/pages/student_list_page.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/pages/student_profile_page.dart';
@@ -60,11 +61,20 @@ class AppRouter {
   }
 
   static bool _isPathAllowedForRole(UserRole role, String location) {
-    if (role == UserRole.admin || role == UserRole.principal || role == UserRole.accountant) {
+    // User account management is admin-only, even though principal and
+    // accountant otherwise have full access below.
+    if (location == RouteNames.userAccountsPath) {
+      return role == UserRole.admin;
+    }
+
+    if (role == UserRole.admin ||
+        role == UserRole.principal ||
+        role == UserRole.accountant) {
       return true; // Full access for administrative roles
     }
 
-    if (location == RouteNames.settingsPath || location == RouteNames.noticesPath) {
+    if (location == RouteNames.settingsPath ||
+        location == RouteNames.noticesPath) {
       return true; // All roles can access settings and authorized notices
     }
 
@@ -123,6 +133,11 @@ class AppRouter {
             return defaultLocation;
           }
 
+          if (state.matchedLocation == RouteNames.userAccountsPath &&
+              role != UserRole.admin) {
+            return defaultLocation;
+          }
+
           if (!_isPathAllowedForRole(role, state.matchedLocation)) {
             return defaultLocation;
           }
@@ -175,7 +190,8 @@ class AppRouter {
               builder: (context, state) {
                 final dept = state.uri.queryParameters['department'];
                 final status = state.uri.queryParameters['status'];
-                return StudentListPage(initialDepartment: dept, initialStatus: status);
+                return StudentListPage(
+                    initialDepartment: dept, initialStatus: status);
               },
             ),
             GoRoute(
@@ -288,6 +304,11 @@ class AppRouter {
               builder: (context, state) => const SettingsPage(),
             ),
             GoRoute(
+              path: RouteNames.userAccountsPath,
+              name: RouteNames.userAccounts,
+              builder: (context, state) => const AccountManagementPage(),
+            ),
+            GoRoute(
               path: RouteNames.releaseStatusPath,
               name: RouteNames.releaseStatus,
               builder: (context, state) => const ReleaseStatusPage(),
@@ -380,7 +401,8 @@ class AppRouter {
             builder: (context, state) {
               final dept = state.uri.queryParameters['department'];
               final status = state.uri.queryParameters['status'];
-              return StudentListPage(initialDepartment: dept, initialStatus: status);
+              return StudentListPage(
+                  initialDepartment: dept, initialStatus: status);
             },
           ),
           GoRoute(
@@ -491,6 +513,11 @@ class AppRouter {
             path: RouteNames.settingsPath,
             name: RouteNames.settings,
             builder: (context, state) => const SettingsPage(),
+          ),
+          GoRoute(
+            path: RouteNames.userAccountsPath,
+            name: RouteNames.userAccounts,
+            builder: (context, state) => const AccountManagementPage(),
           ),
           GoRoute(
             path: RouteNames.releaseStatusPath,

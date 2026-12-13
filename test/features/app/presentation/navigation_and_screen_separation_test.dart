@@ -220,7 +220,10 @@ void main() {
 
       expect(find.byType(ExpenseLedgerPage), findsOneWidget);
       expect(find.text('Expense Ledger / اخراجات کھاتہ'), findsOneWidget);
-      expect(find.text('Institutional Expense Ledger'), findsOneWidget);
+      // Phase 2: ledger reads real Supabase data; with no backend
+      // initialized in tests it shows the error state, not demo entries.
+      expect(find.textContaining('Supabase is not initialized'),
+          findsOneWidget);
 
       authBloc.close();
     });

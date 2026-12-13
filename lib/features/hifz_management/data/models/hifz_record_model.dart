@@ -1,3 +1,4 @@
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/domain/entities/hifz_record.dart';
 
 class HifzRecordModel extends HifzRecord {
@@ -19,12 +20,13 @@ class HifzRecordModel extends HifzRecord {
   });
 
   factory HifzRecordModel.fromJson(Map<String, dynamic> json) {
+    final currentPara = (json['current_para'] as num?)?.toInt() ?? 1;
     return HifzRecordModel(
       id: json['id'] as String? ?? '',
       studentId: json['student_id'] as String? ?? '',
       studentName: json['student_name'] as String? ?? '',
       rollNumber: json['roll_number'] as String? ?? '',
-      currentPara: (json['current_para'] as num?)?.toInt() ?? 1,
+      currentPara: currentPara,
       sabaq: json['sabaq'] as String? ?? '',
       sabqi: json['sabqi'] as String? ?? '',
       manzil: json['manzil'] as String? ?? '',
@@ -36,11 +38,16 @@ class HifzRecordModel extends HifzRecord {
           ? DateTime.parse(json['record_date'] as String)
           : DateTime.now(),
       teacherRemarks: json['teacher_remarks'] as String? ?? '',
-      isCompletedHafiz: json['is_completed_hafiz'] as bool? ?? false,
+      // The live `hifz_records` table has no is_completed_hafiz /
+      // total_paras_completed columns, so derive them from current_para
+      // when they are absent.
+      isCompletedHafiz:
+          json['is_completed_hafiz'] as bool? ?? currentPara >= 30,
       completionDate: json['completion_date'] != null
           ? DateTime.parse(json['completion_date'] as String)
           : null,
-      totalParasCompleted: (json['total_paras_completed'] as num?)?.toInt() ?? 1,
+      totalParasCompleted:
+          (json['total_paras_completed'] as num?)?.toInt() ?? currentPara,
     );
   }
 
@@ -62,4 +69,36 @@ class HifzRecordModel extends HifzRecord {
       'total_paras_completed': totalParasCompleted,
     };
   }
+
+  /// Payload for the Supabase `hifz_records` table.
+  ///
+  /// `id` and `student_id` are uuid columns, so UI-generated placeholder
+  /// values are omitted. The table has no teacher_remarks /
+  /// is_completed_hafiz / completion_date / total_paras_completed columns,
+  /// so those entity fields are never sent. `record_date` is a `date`
+  /// column, sent as `yyyy-MM-dd` only.
+  Map<String, dynamic> toSupabaseJson() {
+    final map = <String, dynamic>{
+      'student_name': studentName,
+      'roll_number': rollNumber,
+      'current_para': currentPara,
+      'sabaq': sabaq,
+      'sabqi': sabqi,
+      'manzil': manzil,
+      'grade': grade.name,
+      'record_date': _dateOnly(recordDate),
+    };
+    if (isUuidValue(id)) {
+      map['id'] = id;
+    }
+    if (isUuidValue(studentId)) {
+      map['student_id'] = studentId;
+    }
+    return map;
+  }
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }

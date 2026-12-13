@@ -3,7 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/repositories/hifz_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_bloc.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_event.dart';
@@ -24,6 +28,7 @@ class HifzProgressListPage extends StatelessWidget {
       create: (context) => HifzBloc(
         repository: HifzRepositoryImpl(
           localDataSource: HifzLocalDataSourceImpl(),
+          remoteDataSource: HifzRemoteDataSourceImpl(),
         ),
       )..add(LoadHifzRecords()),
       child: HifzProgressListView(initialSection: initialSection),
@@ -69,9 +74,40 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
     });
   }
 
+  void _confirmDeleteRecord(BuildContext context, dynamic record) {
+    final bloc = context.read<HifzBloc>();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Hifz Record?'),
+        content: Text('Delete this Hifz record for ${record.studentName} '
+            '(${record.rollNumber})? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              bloc.add(DeleteHifzRecordEvent(record.id as String));
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final authState = context.watch<AuthBloc>().state;
+    final role = authState is AuthenticatedState ? authState.user.role : null;
+    final canDelete = role == UserRole.admin ||
+        role == UserRole.principal ||
+        role == UserRole.teacher;
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 1100;
     final isTablet = width >= 650 && width < 1100;
@@ -125,15 +161,21 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
           if (state is HifzRecordsLoaded) {
             final allRecords = state.records;
             final totalStudents = allRecords.length;
-            final completedHuffaz = allRecords.where((r) => r.isCompletedHafiz).length;
-            final mumtazCount = allRecords.where((r) => r.grade.name.toLowerCase().contains('mumtaz')).length;
+            final completedHuffaz =
+                allRecords.where((r) => r.isCompletedHafiz).length;
+            final mumtazCount = allRecords
+                .where((r) => r.grade.name.toLowerCase().contains('mumtaz'))
+                .length;
             final activeMemorizers = totalStudents - completedHuffaz;
 
             final query = _searchController.text.toLowerCase();
             final filtered = allRecords.where((r) {
-              if (_selectedSection == 'HUFFAZ' && !r.isCompletedHafiz) return false;
-              if (_selectedSection == 'MEMORIZERS' && r.isCompletedHafiz) return false;
-              if (_selectedSection == 'MUMTAZ' && !r.grade.name.toLowerCase().contains('mumtaz')) return false;
+              if (_selectedSection == 'HUFFAZ' && !r.isCompletedHafiz)
+                return false;
+              if (_selectedSection == 'MEMORIZERS' && r.isCompletedHafiz)
+                return false;
+              if (_selectedSection == 'MUMTAZ' &&
+                  !r.grade.name.toLowerCase().contains('mumtaz')) return false;
 
               if (query.isNotEmpty) {
                 return r.studentName.toLowerCase().contains(query) ||
@@ -156,12 +198,14 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                   children: [
                     const PortalHeroHeader(
                       title: 'Hifz-ul-Quran Management Portal',
-                      subtitle: 'Daily Sabaq, Sabqi, Manzil & Memorization Tracker',
+                      subtitle:
+                          'Daily Sabaq, Sabqi, Manzil & Memorization Tracker',
                       roleBadge: 'PORTAL / شعبہ حفظ القرآن',
                       icon: Icons.auto_stories_rounded,
                     ),
                     const SizedBox(height: 20),
-                    _buildHifzStats(context, theme, totalStudents, activeMemorizers, completedHuffaz, mumtazCount),
+                    _buildHifzStats(context, theme, totalStudents,
+                        activeMemorizers, completedHuffaz, mumtazCount),
                     const SizedBox(height: 20),
                     Text(
                       'Hifz Operations & Sections / شعبہ جاتی خدمات',
@@ -176,10 +220,13 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           label: 'All Hifz Records',
                           urduLabel: 'تمام ریکارڈز',
                           icon: Icons.menu_book_rounded,
-                          color: _selectedSection == 'ALL' ? AppColors.primary : Colors.teal.shade700,
+                          color: _selectedSection == 'ALL'
+                              ? AppColors.primary
+                              : Colors.teal.shade700,
                           badgeText: '$totalStudents',
                           onTap: () {
-                            if (_selectedSection != 'ALL' && Navigator.of(context).canPop()) {
+                            if (_selectedSection != 'ALL' &&
+                                Navigator.of(context).canPop()) {
                               context.pop();
                             } else {
                               _selectSection('ALL');
@@ -197,11 +244,14 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           label: 'Active Memorizers',
                           urduLabel: 'زیرِ تعلیم طلباء',
                           icon: Icons.psychology_rounded,
-                          color: _selectedSection == 'MEMORIZERS' ? Colors.indigo : Colors.indigo.shade600,
+                          color: _selectedSection == 'MEMORIZERS'
+                              ? Colors.indigo
+                              : Colors.indigo.shade600,
                           badgeText: '$activeMemorizers',
                           onTap: () {
                             if (_selectedSection == 'ALL') {
-                              context.pushNamed(RouteNames.hifzProgress, queryParameters: {'section': 'MEMORIZERS'});
+                              context.pushNamed(RouteNames.hifzProgress,
+                                  queryParameters: {'section': 'MEMORIZERS'});
                             } else {
                               _selectSection('MEMORIZERS');
                             }
@@ -211,11 +261,14 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           label: 'Completed Huffaz',
                           urduLabel: 'حفاظِ کرام',
                           icon: Icons.workspace_premium_rounded,
-                          color: _selectedSection == 'HUFFAZ' ? const Color(0xFFD4AF37) : Colors.amber.shade800,
+                          color: _selectedSection == 'HUFFAZ'
+                              ? const Color(0xFFD4AF37)
+                              : Colors.amber.shade800,
                           badgeText: '$completedHuffaz',
                           onTap: () {
                             if (_selectedSection == 'ALL') {
-                              context.pushNamed(RouteNames.hifzProgress, queryParameters: {'section': 'HUFFAZ'});
+                              context.pushNamed(RouteNames.hifzProgress,
+                                  queryParameters: {'section': 'HUFFAZ'});
                             } else {
                               _selectSection('HUFFAZ');
                             }
@@ -225,11 +278,14 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           label: 'Mumtaz Grades',
                           urduLabel: 'ممتاز کارکردگی',
                           icon: Icons.star_rounded,
-                          color: _selectedSection == 'MUMTAZ' ? Colors.green.shade800 : Colors.green.shade600,
+                          color: _selectedSection == 'MUMTAZ'
+                              ? Colors.green.shade800
+                              : Colors.green.shade600,
                           badgeText: '$mumtazCount',
                           onTap: () {
                             if (_selectedSection == 'ALL') {
-                              context.pushNamed(RouteNames.hifzProgress, queryParameters: {'section': 'MUMTAZ'});
+                              context.pushNamed(RouteNames.hifzProgress,
+                                  queryParameters: {'section': 'MUMTAZ'});
                             } else {
                               _selectSection('MUMTAZ');
                             }
@@ -240,7 +296,8 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           urduLabel: 'حفظ رپورٹس',
                           icon: Icons.analytics_rounded,
                           color: Colors.purple.shade700,
-                          onTap: () => context.pushNamed(RouteNames.reportsOverview),
+                          onTap: () =>
+                              context.pushNamed(RouteNames.reportsOverview),
                         ),
                       ],
                     ),
@@ -257,9 +314,11 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (_selectedSection != 'ALL' || _searchController.text.isNotEmpty)
+                        if (_selectedSection != 'ALL' ||
+                            _searchController.text.isNotEmpty)
                           TextButton.icon(
-                            icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                            icon: const Icon(Icons.filter_alt_off_rounded,
+                                size: 16),
                             label: const Text('Reset Filter'),
                             onPressed: _clearFilters,
                           ),
@@ -280,8 +339,10 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                                 },
                               )
                             : null,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                       ),
                       onChanged: (query) {
                         setState(() {});
@@ -289,7 +350,8 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: theme.primaryColor.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(8),
@@ -299,11 +361,15 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                         children: [
                           Text(
                             'Active Section: $_selectedSection',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: theme.primaryColor),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: theme.primaryColor),
                           ),
                           Text(
                             'Found: ${filtered.length} Students',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ],
                       ),
@@ -316,11 +382,15 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.menu_book_rounded, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.menu_book_rounded,
+                                  size: 48, color: Colors.grey.shade400),
                               const SizedBox(height: 12),
-                              const Text('No Hifz records found for current section.'),
+                              const Text(
+                                  'No Hifz records found for current section.'),
                               const SizedBox(height: 8),
-                              TextButton(onPressed: _clearFilters, child: const Text('Show All Records')),
+                              TextButton(
+                                  onPressed: _clearFilters,
+                                  child: const Text('Show All Records')),
                             ],
                           ),
                         ),
@@ -337,7 +407,8 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                         ),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
-                          return _buildHifzRecordCard(context, theme, filtered[index]);
+                          return _buildHifzRecordCard(
+                              context, theme, filtered[index], canDelete);
                         },
                       )
                     else
@@ -346,7 +417,8 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
-                          return _buildHifzRecordCard(context, theme, filtered[index]);
+                          return _buildHifzRecordCard(
+                              context, theme, filtered[index], canDelete);
                         },
                       ),
                     const SizedBox(height: 32),
@@ -362,7 +434,8 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
     );
   }
 
-  Widget _buildHifzRecordCard(BuildContext context, ThemeData theme, dynamic record) {
+  Widget _buildHifzRecordCard(
+      BuildContext context, ThemeData theme, dynamic record, bool canDelete) {
     final progressPercent = (record.totalParasCompleted / 30.0).clamp(0.0, 1.0);
 
     return Card(
@@ -380,101 +453,120 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: record.isCompletedHafiz ? Colors.amber.shade700 : theme.primaryColor,
-                  foregroundColor: Colors.white,
-                  child: Icon(
-                    record.isCompletedHafiz ? Icons.workspace_premium_rounded : Icons.menu_book_rounded,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.studentName,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'Roll #${record.rollNumber} • Para ${record.currentPara}',
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.green.shade200),
-                  ),
-                  child: Text(
-                    record.grade.toString().split('.').last.toUpperCase(),
-                    style: TextStyle(
-                      color: Colors.green.shade800,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: record.isCompletedHafiz
+                        ? Colors.amber.shade700
+                        : theme.primaryColor,
+                    foregroundColor: Colors.white,
+                    child: Icon(
+                      record.isCompletedHafiz
+                          ? Icons.workspace_premium_rounded
+                          : Icons.menu_book_rounded,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const Divider(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Sabaq: ${record.sabaq}',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Sabqi: ${record.sabqi}',
-                    style: TextStyle(color: Colors.grey.shade800, fontSize: 12),
-                    textAlign: TextAlign.end,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text('Manzil: ${record.manzil}', style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: progressPercent,
-                      backgroundColor: Colors.grey.shade200,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        record.isCompletedHafiz ? Colors.amber.shade700 : AppColors.accent,
-                      ),
-                      minHeight: 6,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          record.studentName,
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          'Roll #${record.rollNumber} • Para ${record.currentPara}',
+                          style: TextStyle(
+                              color: Colors.grey.shade700, fontSize: 12),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '${record.totalParasCompleted}/30 Paras',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                ),
-              ],
-            ),
-          ],
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.green.shade200),
+                    ),
+                    child: Text(
+                      record.grade.toString().split('.').last.toUpperCase(),
+                      style: TextStyle(
+                        color: Colors.green.shade800,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  if (canDelete)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      tooltip: 'Delete record',
+                      onPressed: () => _confirmDeleteRecord(context, record),
+                    ),
+                ],
+              ),
+              const Divider(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Sabaq: ${record.sabaq}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sabqi: ${record.sabqi}',
+                      style:
+                          TextStyle(color: Colors.grey.shade800, fontSize: 12),
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('Manzil: ${record.manzil}',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progressPercent,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          record.isCompletedHafiz
+                              ? Colors.amber.shade700
+                              : AppColors.accent,
+                        ),
+                        minHeight: 6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${record.totalParasCompleted}/30 Paras',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -513,9 +605,12 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+        Text(label,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
       ],
     );
   }

@@ -9,6 +9,7 @@ class HifzBloc extends Bloc<HifzEvent, HifzState> {
   HifzBloc({required this.repository}) : super(HifzInitial()) {
     on<LoadHifzRecords>(_onLoadHifzRecords);
     on<SaveHifzRecordEvent>(_onSaveHifzRecord);
+    on<DeleteHifzRecordEvent>(_onDeleteHifzRecord);
   }
 
   void _onLoadHifzRecords(
@@ -30,6 +31,18 @@ class HifzBloc extends Bloc<HifzEvent, HifzState> {
       emit(const HifzSaveSuccess('Daily Hifz record saved successfully!'));
     } catch (e) {
       emit(HifzError('Failed to save Hifz record: ${e.toString()}'));
+    }
+  }
+
+  void _onDeleteHifzRecord(
+      DeleteHifzRecordEvent event, Emitter<HifzState> emit) async {
+    emit(HifzLoading());
+    try {
+      await repository.deleteHifzRecord(event.recordId);
+      final records = await repository.getHifzRecords();
+      emit(HifzRecordsLoaded(records));
+    } catch (e) {
+      emit(HifzError('Failed to delete Hifz record: ${e.toString()}'));
     }
   }
 }

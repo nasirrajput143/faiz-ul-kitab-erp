@@ -5,13 +5,12 @@ import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/repositories/finance_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_bloc.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_event.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_state.dart';
-
-import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
 
 class FeeVoucherListPage extends StatelessWidget {
   const FeeVoucherListPage({super.key});
@@ -33,29 +32,185 @@ class FeeVoucherListPage extends StatelessWidget {
 class FeeVoucherListView extends StatelessWidget {
   const FeeVoucherListView({super.key});
 
+  static const _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  void _showNewVoucherDialog(BuildContext context) {
+    final bloc = context.read<FinanceBloc>();
+    final now = DateTime.now();
+    final nameController = TextEditingController();
+    final rollController = TextEditingController();
+    final monthController = TextEditingController(
+        text: '${_monthNames[now.month - 1]} ${now.year}');
+    final amountController = TextEditingController();
+    final dueDateController = TextEditingController(
+        text: _dateOnly(now.add(const Duration(days: 10))));
+    final formKey = GlobalKey<FormState>();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New Voucher / نیا واؤچر'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Student Name'),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Please enter student name'
+                      : null,
+                ),
+                TextFormField(
+                  controller: rollController,
+                  decoration: const InputDecoration(labelText: 'Roll Number'),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Please enter roll number'
+                      : null,
+                ),
+                TextFormField(
+                  controller: monthController,
+                  decoration: const InputDecoration(labelText: 'Month'),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Please enter month'
+                      : null,
+                ),
+                TextFormField(
+                  controller: amountController,
+                  decoration:
+                      const InputDecoration(labelText: 'Total Amount (Rs.)'),
+                  keyboardType: TextInputType.number,
+                  validator: (val) {
+                    final amount = double.tryParse(val?.trim() ?? '');
+                    if (amount == null || amount <= 0) {
+                      return 'Please enter a valid amount';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: dueDateController,
+                  decoration:
+                      const InputDecoration(labelText: 'Due Date (yyyy-MM-dd)'),
+                  validator: (val) =>
+                      DateTime.tryParse(val?.trim() ?? '') == null
+                          ? 'Please enter date as yyyy-MM-dd'
+                          : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              bloc.add(CreateFeeVoucherEvent(FeeVoucher(
+                id: '',
+                studentId: '',
+                studentName: nameController.text.trim(),
+                rollNumber: rollController.text.trim(),
+                month: monthController.text.trim(),
+                totalAmount: double.parse(amountController.text.trim()),
+                paidAmount: 0,
+                status: FeeStatus.pending,
+                dueDate: DateTime.parse(dueDateController.text.trim()),
+              )));
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteVoucher(BuildContext context, FeeVoucher voucher) {
+    final bloc = context.read<FinanceBloc>();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Voucher?'),
+        content: Text(
+            'Delete the ${voucher.month} voucher for ${voucher.studentName} '
+            '(${voucher.rollNumber})? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              bloc.add(DeleteFeeVoucherEvent(voucher.id));
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Fee Vouchers / فیس واؤچرز'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh / تروتازہ کریں',
-            onPressed: () {
-              context.read<FinanceBloc>().add(LoadFinanceOverview());
-            },
-          ),
-        ],
-      ),
-      body: BlocBuilder<AuthBloc, AuthState>(
-        builder: (context, authState) {
-          final isStudent = authState is AuthenticatedState && authState.user.role == UserRole.student;
-          final userEmail = authState is AuthenticatedState ? authState.user.email : '';
+    // Row visibility is enforced by Supabase RLS; the UI only gates the
+    // create/delete actions by role.
+    return BlocBuilder<AuthBloc, AuthState>(
+      builder: (context, authState) {
+        final role =
+            authState is AuthenticatedState ? authState.user.role : null;
+        final canManage = role == UserRole.admin ||
+            role == UserRole.principal ||
+            role == UserRole.accountant;
 
-          return BlocBuilder<FinanceBloc, FinanceState>(
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Fee Vouchers / فیس واؤچرز'),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Refresh / تروتازہ کریں',
+                onPressed: () {
+                  context.read<FinanceBloc>().add(LoadFinanceOverview());
+                },
+              ),
+            ],
+          ),
+          floatingActionButton: canManage
+              ? FloatingActionButton.extended(
+                  onPressed: () => _showNewVoucherDialog(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New Voucher'),
+                )
+              : null,
+          body: BlocBuilder<FinanceBloc, FinanceState>(
             builder: (context, state) {
               if (state is FinanceLoading) {
                 return const Center(child: CircularProgressIndicator());
@@ -71,17 +226,7 @@ class FeeVoucherListView extends StatelessWidget {
               }
 
               if (state is FinanceOverviewLoaded) {
-                var vouchers = state.vouchers;
-
-                // 1. Student Data Isolation: filter to only student's own vouchers
-                if (isStudent) {
-                  // Match by email pattern or default to active student roll number
-                  if (userEmail.contains('usman')) {
-                    vouchers = vouchers.where((v) => v.rollNumber == 'FK-102' || v.rollNumber == 'FK-2026-002').toList();
-                  } else {
-                    vouchers = vouchers.where((v) => v.rollNumber == 'FK-101' || v.rollNumber == 'FK-2026-001').toList();
-                  }
-                }
+                final vouchers = state.vouchers;
 
                 if (vouchers.isEmpty) {
                   return Center(
@@ -90,18 +235,19 @@ class FeeVoucherListView extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.receipt_long_rounded, size: 64, color: Colors.grey.shade400),
+                          Icon(Icons.receipt_long_rounded,
+                              size: 64, color: Colors.grey.shade400),
                           const SizedBox(height: 16),
                           Text(
                             'No Fee Vouchers Found / کوئی واؤچر موجود نہیں',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            isStudent
-                                ? 'You have no pending or past fee vouchers on record.'
-                                : 'No vouchers have been generated for this academic period.',
-                            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+                            'No vouchers have been generated for this academic period.',
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: Colors.grey.shade600),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -121,7 +267,8 @@ class FeeVoucherListView extends StatelessWidget {
                     return Card(
                       elevation: 1.5,
                       margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Column(
@@ -132,26 +279,34 @@ class FeeVoucherListView extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         v.studentName,
-                                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.bold),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         'Roll No: ${v.rollNumber} • ${v.month}',
-                                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                                color: Colors.grey.shade600),
                                       ),
                                     ],
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
                                   decoration: BoxDecoration(
                                     color: isPaid
                                         ? Colors.green.shade100
-                                        : (isPartial ? Colors.amber.shade100 : Colors.red.shade100),
+                                        : (isPartial
+                                            ? Colors.amber.shade100
+                                            : Colors.red.shade100),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -159,11 +314,21 @@ class FeeVoucherListView extends StatelessWidget {
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: isPaid
                                           ? Colors.green.shade900
-                                          : (isPartial ? Colors.amber.shade900 : Colors.red.shade900),
+                                          : (isPartial
+                                              ? Colors.amber.shade900
+                                              : Colors.red.shade900),
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ),
+                                if (canManage)
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    tooltip: 'Delete voucher',
+                                    onPressed: () =>
+                                        _confirmDeleteVoucher(context, v),
+                                  ),
                               ],
                             ),
                             const Divider(height: 20),
@@ -173,17 +338,25 @@ class FeeVoucherListView extends StatelessWidget {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Total Amount', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                                    Text('Total Amount',
+                                        style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 11)),
                                     Text(
                                       'PKR ${v.totalAmount.toStringAsFixed(0)}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14),
                                     ),
                                   ],
                                 ),
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Paid Amount', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                                    Text('Paid Amount',
+                                        style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 11)),
                                     Text(
                                       'PKR ${v.paidAmount.toStringAsFixed(0)}',
                                       style: TextStyle(
@@ -197,13 +370,19 @@ class FeeVoucherListView extends StatelessWidget {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Due / Balance', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                                    Text('Due / Balance',
+                                        style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 11)),
                                     Text(
                                       'PKR ${(v.totalAmount - v.paidAmount).toStringAsFixed(0)}',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14,
-                                        color: (v.totalAmount - v.paidAmount) > 0 ? Colors.red.shade800 : Colors.grey.shade700,
+                                        color:
+                                            (v.totalAmount - v.paidAmount) > 0
+                                                ? Colors.red.shade800
+                                                : Colors.grey.shade700,
                                       ),
                                     ),
                                   ],
@@ -211,14 +390,17 @@ class FeeVoucherListView extends StatelessWidget {
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
                                   ),
-                                  icon: const Icon(Icons.print_rounded, size: 16),
+                                  icon:
+                                      const Icon(Icons.print_rounded, size: 16),
                                   label: const Text('Preview'),
                                   onPressed: () {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text('Generating official voucher preview for ${v.rollNumber}...'),
+                                        content: Text(
+                                            'Generating official voucher preview for ${v.rollNumber}...'),
                                         duration: const Duration(seconds: 2),
                                       ),
                                     );
@@ -236,9 +418,9 @@ class FeeVoucherListView extends StatelessWidget {
 
               return const SizedBox.shrink();
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/repositories/finance_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_bloc.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_event.dart';
@@ -19,6 +20,7 @@ class FeeCollectionPage extends StatelessWidget {
       create: (context) => FinanceBloc(
         repository: FinanceRepositoryImpl(
           localDataSource: FinanceLocalDataSourceImpl(),
+          remoteDataSource: FinanceRemoteDataSourceImpl(),
         ),
       ),
       child: const FeeCollectionView(),
@@ -35,7 +37,7 @@ class FeeCollectionView extends StatefulWidget {
 
 class _FeeCollectionViewState extends State<FeeCollectionView> {
   final _formKey = GlobalKey<FormState>();
-  final _voucherIdController = TextEditingController(text: 'v_103');
+  final _voucherIdController = TextEditingController();
   final _amountController = TextEditingController();
 
   @override
@@ -100,10 +102,11 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
                 const SizedBox(height: 20),
                 AppTextField(
                   controller: _voucherIdController,
-                  hintText: 'Voucher ID (e.g. v_103)',
-                  labelText: 'Voucher ID',
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter voucher ID' : null,
+                  hintText: 'Enter voucher ID or student roll number',
+                  labelText: 'Voucher ID or Roll Number',
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Please enter voucher ID or roll number'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -112,8 +115,10 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
                   labelText: 'Amount (Rs.)',
                   keyboardType: TextInputType.number,
                   validator: (val) {
-                    if (val == null || val.isEmpty) return 'Please enter amount';
-                    if (double.tryParse(val) == null) return 'Invalid numeric amount';
+                    if (val == null || val.isEmpty)
+                      return 'Please enter amount';
+                    if (double.tryParse(val) == null)
+                      return 'Invalid numeric amount';
                     return null;
                   },
                 ),

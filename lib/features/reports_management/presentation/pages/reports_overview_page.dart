@@ -5,6 +5,7 @@ import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/reports_management/data/datasources/reports_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/reports_management/data/datasources/reports_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/reports_management/data/repositories/reports_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/reports_management/domain/entities/report_item.dart';
 import 'package:faiz_ul_kitab/features/reports_management/presentation/bloc/reports_bloc.dart';
@@ -21,6 +22,7 @@ class ReportsOverviewPage extends StatelessWidget {
       create: (context) => ReportsBloc(
         repository: ReportsRepositoryImpl(
           localDataSource: ReportsLocalDataSourceImpl(),
+          remoteDataSource: ReportsRemoteDataSourceImpl(),
         ),
       )..add(LoadReportsEvent()),
       child: const ReportsOverviewView(),
@@ -93,7 +95,8 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                     // 1. Portal Hero Header
                     const PortalHeroHeader(
                       title: 'Reports & Institutional Analytics',
-                      subtitle: 'Comprehensive PDF/Excel Exports, Rosters & Audit Summaries',
+                      subtitle:
+                          'Comprehensive PDF/Excel Exports, Rosters & Audit Summaries',
                       roleBadge: 'PORTAL / شعبہ رپورٹس',
                       icon: Icons.analytics_rounded,
                     ),
@@ -102,7 +105,8 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                     // 2. 6-Tile Category Shortcut Grid
                     Text(
                       'Report Categories & Export Centers / شعبہ جاتی رپورٹس',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     PortalShortcutGrid(
@@ -111,35 +115,47 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                           label: 'All Reports',
                           urduLabel: 'تمام رپورٹس',
                           icon: Icons.all_inclusive_rounded,
-                          color: _selectedCategory == null ? AppColors.primary : Colors.teal.shade700,
+                          color: _selectedCategory == null
+                              ? AppColors.primary
+                              : Colors.teal.shade700,
                           onTap: () => _selectCategory(null),
                         ),
                         ShortcutItem(
                           label: 'Academic Reports',
                           urduLabel: 'تعلیمی رپورٹس',
                           icon: Icons.school_rounded,
-                          color: _selectedCategory == ReportCategory.academic ? Colors.indigo : Colors.indigo.shade600,
+                          color: _selectedCategory == ReportCategory.academic
+                              ? Colors.indigo
+                              : Colors.indigo.shade600,
                           onTap: () => _selectCategory(ReportCategory.academic),
                         ),
                         ShortcutItem(
                           label: 'Financial Reports',
                           urduLabel: 'مالیاتی رپورٹس',
                           icon: Icons.account_balance_wallet_rounded,
-                          color: _selectedCategory == ReportCategory.financial ? Colors.green.shade800 : Colors.green.shade600,
-                          onTap: () => _selectCategory(ReportCategory.financial),
+                          color: _selectedCategory == ReportCategory.financial
+                              ? Colors.green.shade800
+                              : Colors.green.shade600,
+                          onTap: () =>
+                              _selectCategory(ReportCategory.financial),
                         ),
                         ShortcutItem(
                           label: 'Attendance Reports',
                           urduLabel: 'حاضری رپورٹس',
                           icon: Icons.fact_check_rounded,
-                          color: _selectedCategory == ReportCategory.attendance ? AppColors.accent : const Color(0xFFD4AF37),
-                          onTap: () => _selectCategory(ReportCategory.attendance),
+                          color: _selectedCategory == ReportCategory.attendance
+                              ? AppColors.accent
+                              : const Color(0xFFD4AF37),
+                          onTap: () =>
+                              _selectCategory(ReportCategory.attendance),
                         ),
                         ShortcutItem(
                           label: 'Faculty Reports',
                           urduLabel: 'اساتذہ رپورٹس',
                           icon: Icons.badge_rounded,
-                          color: _selectedCategory == ReportCategory.faculty ? Colors.purple : Colors.purple.shade700,
+                          color: _selectedCategory == ReportCategory.faculty
+                              ? Colors.purple
+                              : Colors.purple.shade700,
                           onTap: () => _selectCategory(ReportCategory.faculty),
                         ),
                         ShortcutItem(
@@ -161,11 +177,13 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                           _selectedCategory == null
                               ? 'All Available Reports (${reports.length})'
                               : '${_selectedCategory!.name.toUpperCase()} Reports (${reports.length})',
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         if (_selectedCategory != null)
                           TextButton.icon(
-                            icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                            icon: const Icon(Icons.filter_alt_off_rounded,
+                                size: 16),
                             label: const Text('Show All'),
                             onPressed: () => _selectCategory(null),
                           ),
@@ -180,7 +198,8 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                           padding: const EdgeInsets.all(32.0),
                           child: Column(
                             children: [
-                              Icon(Icons.folder_open_rounded, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.folder_open_rounded,
+                                  size: 48, color: Colors.grey.shade400),
                               const SizedBox(height: 12),
                               const Text('No reports found in this category.'),
                             ],

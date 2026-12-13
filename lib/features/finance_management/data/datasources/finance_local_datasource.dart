@@ -6,133 +6,111 @@ import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financ
 abstract class FinanceLocalDataSource {
   Future<List<FeeVoucherModel>> getFeeVouchers();
   Future<List<FinancialTransactionModel>> getTransactions();
+  Future<void> createFeeVoucher(FeeVoucherModel voucher);
   Future<void> submitFeePayment(String voucherId, double amountPaid);
+  Future<void> deleteFeeVoucher(String voucherId);
   Future<void> addExpenseTransaction(FinancialTransactionModel transaction);
+  Future<void> deleteTransaction(String transactionId);
 }
 
+/// In-memory finance store with NO seed/demo data.
+///
+/// Phase 2: the app reads finance data from Supabase. This local store only
+/// exists for tests and for repository constructions without a remote
+/// datasource; it starts empty so demo vouchers can never leak into the
+/// real app. Tests may pass [initialVouchers] / [initialTransactions] to
+/// seed it explicitly.
 class FinanceLocalDataSourceImpl implements FinanceLocalDataSource {
-  final List<FeeVoucherModel> _vouchers = [
-    FeeVoucherModel(
-      id: 'v_101',
-      studentId: 'st_101',
-      studentName: 'Muhammad Ahmed',
-      rollNumber: 'FK-101',
-      month: 'August 2026',
-      totalAmount: 5000.0,
-      paidAmount: 5000.0,
-      status: FeeStatus.paid,
-      dueDate: DateTime(2026, 8, 10),
-      paymentDate: DateTime(2026, 8, 5),
-    ),
-    FeeVoucherModel(
-      id: 'v_102',
-      studentId: 'st_102',
-      studentName: 'Abdullah Khan',
-      rollNumber: 'FK-102',
-      month: 'August 2026',
-      totalAmount: 4500.0,
-      paidAmount: 2500.0,
-      status: FeeStatus.partial,
-      dueDate: DateTime(2026, 8, 10),
-      paymentDate: DateTime(2026, 8, 8),
-    ),
-    FeeVoucherModel(
-      id: 'v_103',
-      studentId: 'st_103',
-      studentName: 'Umar Farooq',
-      rollNumber: 'FK-103',
-      month: 'August 2026',
-      totalAmount: 6000.0,
-      paidAmount: 0.0,
-      status: FeeStatus.overdue,
-      dueDate: DateTime(2026, 8, 5),
-    ),
-  ];
+  final List<FeeVoucherModel> _vouchers;
+  final List<FinancialTransactionModel> _transactions;
 
-  final List<FinancialTransactionModel> _transactions = [
-    FinancialTransactionModel(
-      id: 'tx_201',
-      title: 'Monthly Fee Receipt - Muhammad Ahmed',
-      category: 'Tuition Fee',
-      amount: 5000.0,
-      type: TransactionType.income,
-      date: DateTime(2026, 8, 5),
-      referenceNumber: 'REC-8840',
-    ),
-    FinancialTransactionModel(
-      id: 'tx_202',
-      title: 'Faculty Salaries Payment (August)',
-      category: 'Staff Payroll',
-      amount: 350000.0,
-      type: TransactionType.expense,
-      date: DateTime(2026, 8, 1),
-      referenceNumber: 'PAY-1102',
-    ),
-    FinancialTransactionModel(
-      id: 'tx_203',
-      title: 'Electricity & Utility Bills',
-      category: 'Utilities',
-      amount: 45000.0,
-      type: TransactionType.expense,
-      date: DateTime(2026, 8, 3),
-      referenceNumber: 'UTL-4412',
-    ),
-  ];
+  FinanceLocalDataSourceImpl({
+    List<FeeVoucherModel> initialVouchers = const [],
+    List<FinancialTransactionModel> initialTransactions = const [],
+  })  : _vouchers = List.of(initialVouchers),
+        _transactions = List.of(initialTransactions);
 
   @override
   Future<List<FeeVoucherModel>> getFeeVouchers() async {
-    await Future.delayed(const Duration(milliseconds: 200));
     return List.unmodifiable(_vouchers);
   }
 
   @override
   Future<List<FinancialTransactionModel>> getTransactions() async {
-    await Future.delayed(const Duration(milliseconds: 200));
     return List.unmodifiable(_transactions);
   }
 
   @override
-  Future<void> submitFeePayment(String voucherId, double amountPaid) async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    final index = _vouchers.indexWhere((v) => v.id == voucherId);
-    if (index != -1) {
-      final old = _vouchers[index];
-      final newPaid = old.paidAmount + amountPaid;
-      final newStatus = newPaid >= old.totalAmount
-          ? FeeStatus.paid
-          : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
-
-      _vouchers[index] = FeeVoucherModel(
-        id: old.id,
-        studentId: old.studentId,
-        studentName: old.studentName,
-        rollNumber: old.rollNumber,
-        month: old.month,
-        totalAmount: old.totalAmount,
-        paidAmount: newPaid,
-        status: newStatus,
-        dueDate: old.dueDate,
-        paymentDate: DateTime.now(),
-      );
-
-      _transactions.insert(
-        0,
-        FinancialTransactionModel(
-          id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
-          title: 'Fee Collection - ${old.studentName}',
-          category: 'Tuition Fee',
-          amount: amountPaid,
-          type: TransactionType.income,
-          date: DateTime.now(),
-          referenceNumber: 'REC-${DateTime.now().millisecond}',
-        ),
-      );
-    }
+  Future<void> createFeeVoucher(FeeVoucherModel voucher) async {
+    _vouchers.insert(0, voucher);
   }
 
   @override
-  Future<void> addExpenseTransaction(FinancialTransactionModel transaction) async {
-    await Future.delayed(const Duration(milliseconds: 200));
+  Future<void> submitFeePayment(String voucherId, double amountPaid) async {
+    if (amountPaid <= 0) {
+      throw Exception('Payment amount must be greater than zero.');
+    }
+    // Mirror the remote semantics: match by voucher id, otherwise treat the
+    // key as a roll number and pay its first voucher with a balance due.
+    var index = _vouchers.indexWhere((v) => v.id == voucherId);
+    if (index == -1) {
+      index = _vouchers.indexWhere(
+          (v) => v.rollNumber == voucherId && v.remainingAmount > 0);
+    }
+    if (index == -1) {
+      throw Exception(
+        'No fee voucher found for "$voucherId". Enter a valid voucher ID '
+        'or a roll number with an outstanding balance.',
+      );
+    }
+
+    final old = _vouchers[index];
+    final newPaid = old.paidAmount + amountPaid;
+    final newStatus = newPaid >= old.totalAmount
+        ? FeeStatus.paid
+        : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
+
+    _vouchers[index] = FeeVoucherModel(
+      id: old.id,
+      studentId: old.studentId,
+      studentName: old.studentName,
+      rollNumber: old.rollNumber,
+      month: old.month,
+      totalAmount: old.totalAmount,
+      paidAmount: newPaid,
+      status: newStatus,
+      dueDate: old.dueDate,
+      paymentDate: DateTime.now(),
+    );
+
+    final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+    _transactions.insert(
+      0,
+      FinancialTransactionModel(
+        id: 'tx_$stamp',
+        title: 'Fee Collection - ${old.studentName}',
+        category: 'Tuition Fee',
+        amount: amountPaid,
+        type: TransactionType.income,
+        date: DateTime.now(),
+        referenceNumber: 'REC-${stamp.substring(stamp.length - 6)}',
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteFeeVoucher(String voucherId) async {
+    _vouchers.removeWhere((v) => v.id == voucherId);
+  }
+
+  @override
+  Future<void> addExpenseTransaction(
+      FinancialTransactionModel transaction) async {
     _transactions.insert(0, transaction);
+  }
+
+  @override
+  Future<void> deleteTransaction(String transactionId) async {
+    _transactions.removeWhere((t) => t.id == transactionId);
   }
 }

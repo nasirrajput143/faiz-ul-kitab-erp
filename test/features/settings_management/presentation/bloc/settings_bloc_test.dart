@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/settings_management/data/datasources/settings_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/settings_management/data/models/institution_settings_model.dart';
 import 'package:faiz_ul_kitab/features/settings_management/data/repositories/settings_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 import 'package:faiz_ul_kitab/features/settings_management/presentation/bloc/settings_bloc.dart';
@@ -11,8 +12,20 @@ void main() {
   late SettingsRepositoryImpl repository;
 
   setUp(() {
+    // Phase 2: local store has no demo data; seed it explicitly.
     repository = SettingsRepositoryImpl(
-      localDataSource: SettingsLocalDataSourceImpl(),
+      localDataSource: SettingsLocalDataSourceImpl(
+        initialSettings: const InstitutionSettingsModel(
+          institutionName: 'Jamia Faiz-ul-Kitab',
+          address: '',
+          contactPhone: '',
+          email: '',
+          academicYear: '1447-1448 AH',
+          isDarkMode: false,
+          language: 'Urdu / English',
+          autoBackupEnabled: false,
+        ),
+      ),
     );
     settingsBloc = SettingsBloc(repository: repository);
   });
@@ -25,7 +38,9 @@ void main() {
     expect(settingsBloc.state, equals(SettingsInitial()));
   });
 
-  test('should emit [SettingsLoading, SettingsLoaded] when LoadSettingsEvent is added', () async {
+  test(
+      'should emit [SettingsLoading, SettingsLoaded] when LoadSettingsEvent is added',
+      () async {
     final expectedStates = [
       SettingsLoading(),
       isA<SettingsLoaded>().having(

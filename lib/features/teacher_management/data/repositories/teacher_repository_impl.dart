@@ -53,4 +53,14 @@ class TeacherRepositoryImpl implements TeacherRepository {
     }
     return localDataSource.searchTeachers(query);
   }
+
+  @override
+  Future<void> updateTeacherStatus(String teacherId, String status) async {
+    if (remoteDataSource != null) {
+      await remoteDataSource!.updateTeacherStatus(teacherId, status);
+      return;
+    }
+    throw StateError(
+        'Teacher status can only be changed against the live database.');
+  }
 }

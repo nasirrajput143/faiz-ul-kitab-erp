@@ -5,6 +5,7 @@ import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/repositories/hifz_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/domain/entities/hifz_record.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_bloc.dart';
@@ -22,6 +23,7 @@ class HifzRecordPage extends StatelessWidget {
       create: (context) => HifzBloc(
         repository: HifzRepositoryImpl(
           localDataSource: HifzLocalDataSourceImpl(),
+          remoteDataSource: HifzRemoteDataSourceImpl(),
         ),
       ),
       child: const HifzRecordView(),
@@ -39,16 +41,19 @@ class HifzRecordView extends StatefulWidget {
 class _HifzRecordViewState extends State<HifzRecordView> {
   final _formKey = GlobalKey<FormState>();
 
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
   List<StudentModel> _students = [];
   StudentModel? _selectedStudent;
 
   DateTime _selectedDate = DateTime.now();
   final _paraController = TextEditingController(text: '18');
-  final _sabaqController = TextEditingController(text: 'Para 18, Page 12 (15 lines)');
+  final _sabaqController =
+      TextEditingController(text: 'Para 18, Page 12 (15 lines)');
   final _sabqiController = TextEditingController(text: 'Para 18, Page 1 to 11');
   final _manzilController = TextEditingController(text: 'Para 12 (Quarter 1)');
-  final _remarksController = TextEditingController(text: 'Good performance and pronunciation.');
+  final _remarksController =
+      TextEditingController(text: 'Good performance and pronunciation.');
   HifzGrade _selectedGrade = HifzGrade.mumtaz;
   bool _isCompletedHafiz = false;
 
@@ -65,7 +70,9 @@ class _HifzRecordViewState extends State<HifzRecordView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load students: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to load students: $e'),
+              backgroundColor: Colors.red),
         );
       }
       return;
@@ -181,13 +188,16 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                   value: _selectedStudent,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.school_rounded),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                   items: _students.map((student) {
                     return DropdownMenuItem<StudentModel>(
                       value: student,
-                      child: Text('${student.fullName} (${student.rollNumber})'),
+                      child:
+                          Text('${student.fullName} (${student.rollNumber})'),
                     );
                   }).toList(),
                   onChanged: (val) {
@@ -195,7 +205,8 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                       _selectedStudent = val;
                     });
                   },
-                  validator: (val) => val == null ? 'Please select a student' : null,
+                  validator: (val) =>
+                      val == null ? 'Please select a student' : null,
                 ),
                 const SizedBox(height: 16),
 
@@ -238,7 +249,8 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                   validator: (val) {
                     if (val == null || val.isEmpty) return 'Enter Para number';
                     final p = int.tryParse(val);
-                    if (p == null || p < 1 || p > 30) return 'Enter valid Para (1-30)';
+                    if (p == null || p < 1 || p > 30)
+                      return 'Enter valid Para (1-30)';
                     return null;
                   },
                 ),
@@ -269,19 +281,23 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                   controller: _manzilController,
                   hintText: 'Manzil (Old Revision)',
                   labelText: 'Manzil (Old Revision)',
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter Manzil details' : null,
+                  validator: (val) => val == null || val.isEmpty
+                      ? 'Enter Manzil details'
+                      : null,
                 ),
                 const SizedBox(height: 16),
 
                 // 7. Performance Grade
-                Text('Recitation Performance Grade', style: theme.textTheme.titleMedium),
+                Text('Recitation Performance Grade',
+                    style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<HifzGrade>(
                   value: _selectedGrade,
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.star_rounded, color: Colors.amber),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    prefixIcon:
+                        const Icon(Icons.star_rounded, color: Colors.amber),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   items: HifzGrade.values.map((grade) {
                     final label = grade == HifzGrade.mumtaz
@@ -317,11 +333,14 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                 // 9. Hafiz Completion Toggle
                 Card(
                   elevation: 1,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   child: SwitchListTile(
                     activeColor: Colors.amber.shade800,
-                    title: const Text('Mark as Completed Hafiz-e-Quran (حافِظ القرآن)'),
-                    subtitle: const Text('Check when student completes all 30 Paras (Certificate Ready)'),
+                    title: const Text(
+                        'Mark as Completed Hafiz-e-Quran (حافِظ القرآن)'),
+                    subtitle: const Text(
+                        'Check when student completes all 30 Paras (Certificate Ready)'),
                     value: _isCompletedHafiz,
                     onChanged: (val) {
                       setState(() {

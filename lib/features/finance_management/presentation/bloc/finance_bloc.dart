@@ -9,8 +9,11 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
 
   FinanceBloc({required this.repository}) : super(FinanceInitial()) {
     on<LoadFinanceOverview>(_onLoadFinanceOverview);
+    on<CreateFeeVoucherEvent>(_onCreateFeeVoucher);
     on<SubmitFeePaymentEvent>(_onSubmitFeePayment);
+    on<DeleteFeeVoucherEvent>(_onDeleteFeeVoucher);
     on<AddExpenseEvent>(_onAddExpense);
+    on<DeleteTransactionEvent>(_onDeleteTransaction);
   }
 
   void _onLoadFinanceOverview(
@@ -46,6 +49,17 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
     }
   }
 
+  void _onCreateFeeVoucher(
+      CreateFeeVoucherEvent event, Emitter<FinanceState> emit) async {
+    emit(FinanceLoading());
+    try {
+      await repository.createFeeVoucher(event.voucher);
+      add(LoadFinanceOverview());
+    } catch (e) {
+      emit(FinanceError('Failed to create fee voucher: ${e.toString()}'));
+    }
+  }
+
   void _onSubmitFeePayment(
       SubmitFeePaymentEvent event, Emitter<FinanceState> emit) async {
     emit(FinanceLoading());
@@ -57,14 +71,35 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
     }
   }
 
-  void _onAddExpense(
-      AddExpenseEvent event, Emitter<FinanceState> emit) async {
+  void _onDeleteFeeVoucher(
+      DeleteFeeVoucherEvent event, Emitter<FinanceState> emit) async {
+    emit(FinanceLoading());
+    try {
+      await repository.deleteFeeVoucher(event.voucherId);
+      add(LoadFinanceOverview());
+    } catch (e) {
+      emit(FinanceError('Failed to delete fee voucher: ${e.toString()}'));
+    }
+  }
+
+  void _onAddExpense(AddExpenseEvent event, Emitter<FinanceState> emit) async {
     emit(FinanceLoading());
     try {
       await repository.addExpenseTransaction(event.transaction);
       add(LoadFinanceOverview());
     } catch (e) {
       emit(FinanceError('Failed to add expense: ${e.toString()}'));
+    }
+  }
+
+  void _onDeleteTransaction(
+      DeleteTransactionEvent event, Emitter<FinanceState> emit) async {
+    emit(FinanceLoading());
+    try {
+      await repository.deleteTransaction(event.transactionId);
+      add(LoadFinanceOverview());
+    } catch (e) {
+      emit(FinanceError('Failed to delete entry: ${e.toString()}'));
     }
   }
 }

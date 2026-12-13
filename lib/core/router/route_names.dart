@@ -64,6 +64,11 @@ class RouteNames {
   static const String settings = 'settings';
   static const String settingsPath = '/settings';
 
+  // Admin-only user account management (create teacher/parent/student
+  // logins). Guarded to the admin role in AppRouter.
+  static const String userAccounts = 'userAccounts';
+  static const String userAccountsPath = '/settings/accounts';
+
   // Portal Landing Routes
   static const String teacherPortal = 'teacherPortal';
   static const String teacherPortalPath = '/teacher/portal';

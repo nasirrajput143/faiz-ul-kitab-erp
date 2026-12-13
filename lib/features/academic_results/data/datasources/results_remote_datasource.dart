@@ -7,6 +7,7 @@ abstract class ResultsRemoteDataSource {
   Future<List<ExamResultModel>> getResultsForDepartment(String department);
   Future<List<ExamResultModel>> getAllResults();
   Future<void> submitExamResult(ExamResultModel result);
+  Future<void> deleteResult(String id);
 }
 
 /// Exam results backed by the real Supabase `exam_results` table
@@ -59,5 +60,20 @@ class ResultsRemoteDataSourceImpl implements ResultsRemoteDataSource {
   @override
   Future<void> submitExamResult(ExamResultModel result) async {
     await _client.from('exam_results').insert(result.toSupabaseJson());
+  }
+
+  @override
+  Future<void> deleteResult(String id) async {
+    if (!isUuidValue(id)) {
+      throw ArgumentError('Cannot delete a result without a valid id.');
+    }
+    // .select() so an RLS-denied delete (0 rows, no PostgREST error)
+    // surfaces as a failure instead of looking successful.
+    final deleted =
+        await _client.from('exam_results').delete().eq('id', id).select('id');
+    if ((deleted as List).isEmpty) {
+      throw StateError(
+          'Result was not deleted. You may not have permission to delete it.');
+    }
   }
 }

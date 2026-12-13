@@ -5,6 +5,11 @@ import 'package:faiz_ul_kitab/features/settings_management/data/models/instituti
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 import 'package:faiz_ul_kitab/features/settings_management/domain/repositories/settings_repository.dart';
 
+/// Phase 2: when a remote datasource is present it is the only source of
+/// truth and its errors propagate to the UI. The local store is used only
+/// when no remote datasource was provided (tests). Previously every
+/// remote failure silently fell back to demo settings, and a failed save
+/// was swallowed entirely.
 class SettingsRepositoryImpl implements SettingsRepository {
   final SettingsLocalDataSource localDataSource;
   final SettingsRemoteDataSource? remoteDataSource;
@@ -18,17 +23,10 @@ class SettingsRepositoryImpl implements SettingsRepository {
 
   @override
   Future<InstitutionSettings> getSettings() async {
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteSettings = await remoteDataSource!.getSettings();
-        await localDataSource.updateSettings(remoteSettings);
-        return remoteSettings;
-      } catch (_) {
-        return await localDataSource.getSettings();
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getSettings();
     }
-    return await localDataSource.getSettings();
+    return localDataSource.getSettings();
   }
 
   @override
@@ -44,11 +42,9 @@ class SettingsRepositoryImpl implements SettingsRepository {
       autoBackupEnabled: settings.autoBackupEnabled,
     );
 
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        await remoteDataSource!.updateSettings(model);
-      } catch (_) {}
+    if (remoteDataSource != null) {
+      await remoteDataSource!.updateSettings(model);
+      return;
     }
     await localDataSource.updateSettings(model);
   }

@@ -19,13 +19,30 @@ class LoadFeeVouchers extends FinanceEvent {
   List<Object?> get props => [statusFilter];
 }
 
+class CreateFeeVoucherEvent extends FinanceEvent {
+  final FeeVoucher voucher;
+  const CreateFeeVoucherEvent(this.voucher);
+
+  @override
+  List<Object?> get props => [voucher];
+}
+
 class SubmitFeePaymentEvent extends FinanceEvent {
   final String voucherId;
   final double amountPaid;
-  const SubmitFeePaymentEvent({required this.voucherId, required this.amountPaid});
+  const SubmitFeePaymentEvent(
+      {required this.voucherId, required this.amountPaid});
 
   @override
   List<Object?> get props => [voucherId, amountPaid];
+}
+
+class DeleteFeeVoucherEvent extends FinanceEvent {
+  final String voucherId;
+  const DeleteFeeVoucherEvent(this.voucherId);
+
+  @override
+  List<Object?> get props => [voucherId];
 }
 
 class AddExpenseEvent extends FinanceEvent {
@@ -34,4 +51,12 @@ class AddExpenseEvent extends FinanceEvent {
 
   @override
   List<Object?> get props => [transaction];
+}
+
+class DeleteTransactionEvent extends FinanceEvent {
+  final String transactionId;
+  const DeleteTransactionEvent(this.transactionId);
+
+  @override
+  List<Object?> get props => [transactionId];
 }

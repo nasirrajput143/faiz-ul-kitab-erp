@@ -6,6 +6,7 @@ import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/confirm_delete_dialog.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/academic_results/data/datasources/results_remote_datasource.dart';
@@ -27,14 +28,17 @@ class AcademicResultsPage extends StatefulWidget {
 }
 
 class _AcademicResultsPageState extends State<AcademicResultsPage> {
-  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final ResultsRemoteDataSource _resultsDataSource =
+      ResultsRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
 
   bool _isLoading = true;
   String? _errorMessage;
   List<ExamResultModel> _results = [];
   String _displayName = '';
   String _displayRoll = '';
+  bool _canDelete = false;
 
   @override
   void initState() {
@@ -49,13 +53,20 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
     });
 
     try {
+      // Delete is admin/principal only (matches the RLS delete policy).
+      final roleState = context.read<AuthBloc>().state;
+      _canDelete = roleState is AuthenticatedState &&
+          (roleState.user.role.name == 'admin' ||
+              roleState.user.role.name == 'principal');
+
       String targetRoll = widget.studentRollNumber ?? '';
       String targetName = widget.studentName ?? '';
 
       if (targetRoll.isEmpty) {
         final authState = context.read<AuthBloc>().state;
         if (authState is AuthenticatedState) {
-          final student = await _studentDataSource.getStudentByEmail(authState.user.email);
+          final student =
+              await _studentDataSource.getStudentByEmail(authState.user.email);
           if (student != null) {
             targetRoll = student.rollNumber;
             targetName = student.fullName;
@@ -89,6 +100,33 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
     }
   }
 
+  Future<void> _deleteResult(ExamResultModel result) async {
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete Result?',
+      message:
+          'The ${result.subject} result (${result.examTitle}) for ${result.studentName} will be permanently deleted.',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await _resultsDataSource.deleteResult(result.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Result deleted.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadResults();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -114,9 +152,11 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
   }
 
   Widget _buildResultsView(BuildContext context, ThemeData theme) {
-    final totalObtained = _results.fold<double>(0, (sum, r) => sum + r.obtainedMarks);
+    final totalObtained =
+        _results.fold<double>(0, (sum, r) => sum + r.obtainedMarks);
     final totalMax = _results.fold<double>(0, (sum, r) => sum + r.totalMarks);
-    final overallPercentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0.0;
+    final overallPercentage =
+        totalMax > 0 ? (totalObtained / totalMax) * 100 : 0.0;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -133,7 +173,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
 
           // Composite Overview Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 2,
             color: AppColors.primaryDark,
             child: Padding(
@@ -141,11 +182,16 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildSummaryItem('Total Marks', '${totalObtained.toInt()} / ${totalMax.toInt()}', AppColors.accent),
+                  _buildSummaryItem(
+                      'Total Marks',
+                      '${totalObtained.toInt()} / ${totalMax.toInt()}',
+                      AppColors.accent),
                   Container(width: 1, height: 40, color: Colors.white24),
-                  _buildSummaryItem('Percentage', '${overallPercentage.toStringAsFixed(1)}%', Colors.white),
+                  _buildSummaryItem('Percentage',
+                      '${overallPercentage.toStringAsFixed(1)}%', Colors.white),
                   Container(width: 1, height: 40, color: Colors.white24),
-                  _buildSummaryItem('Overall Grade', overallPercentage >= 80 ? 'A+' : 'A', AppColors.accent),
+                  _buildSummaryItem('Overall Grade',
+                      overallPercentage >= 80 ? 'A+' : 'A', AppColors.accent),
                 ],
               ),
             ),
@@ -155,7 +201,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
           // 4-Tile Academic Actions Matrix
           Text(
             'Academic Evaluation & Analytics / امتحانی جائزہ',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           PortalShortcutGrid(
@@ -194,7 +241,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
 
           Text(
             'Subject-wise Performance / مضامین کی کارکردگی',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
 
@@ -206,7 +254,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
             itemBuilder: (context, index) {
               final result = _results[index];
               return Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
                 elevation: 1,
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -219,30 +268,47 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
                           Expanded(
                             child: Text(
                               result.subject,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               'Grade: ${result.grade}',
-                              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
+                          if (_canDelete)
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.red,
+                              ),
+                              tooltip: 'Delete result',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _deleteResult(result),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Exam: ${result.examTitle}',
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                        style: TextStyle(
+                            color: Colors.grey.shade600, fontSize: 12),
                       ),
                       const SizedBox(height: 10),
                       LinearProgressIndicator(
-                        value: result.totalMarks > 0 ? (result.obtainedMarks / result.totalMarks) : 0,
+                        value: result.totalMarks > 0
+                            ? (result.obtainedMarks / result.totalMarks)
+                            : 0,
                         backgroundColor: Colors.grey.shade200,
                         color: AppColors.primaryLight,
                         minHeight: 8,
@@ -258,7 +324,9 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
                           ),
                           Text(
                             '${result.percentage.toStringAsFixed(1)}%',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary),
                           ),
                         ],
                       ),
@@ -267,12 +335,14 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.comment_rounded, size: 16, color: AppColors.accent),
+                            const Icon(Icons.comment_rounded,
+                                size: 16, color: AppColors.accent),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 result.teacherRemarks,
-                                style: TextStyle(color: Colors.grey.shade800, fontSize: 12),
+                                style: TextStyle(
+                                    color: Colors.grey.shade800, fontSize: 12),
                               ),
                             ),
                           ],
@@ -294,7 +364,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
       children: [
         Text(
           value,
-          style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 18),
+          style: TextStyle(
+              color: valueColor, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         const SizedBox(height: 2),
         Text(
@@ -312,7 +383,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.assignment_turned_in_rounded, size: 64, color: AppColors.accent),
+            const Icon(Icons.assignment_turned_in_rounded,
+                size: 64, color: AppColors.accent),
             const SizedBox(height: 16),
             const Text(
               'No Results Available / کوئی نتیجہ دستیاب نہیں',

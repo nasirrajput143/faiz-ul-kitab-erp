@@ -1,11 +1,16 @@
 import 'package:faiz_ul_kitab/core/network/network_info.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_local_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/repositories/finance_repository.dart';
 
+/// Phase 2: when a remote datasource is present it is the only source of
+/// truth and its errors propagate to the UI. The local store is used only
+/// when no remote datasource was provided (tests). Previously every remote
+/// failure silently fell back to demo vouchers/transactions.
 class FinanceRepositoryImpl implements FinanceRepository {
   final FinanceLocalDataSource localDataSource;
   final FinanceRemoteDataSource? remoteDataSource;
@@ -17,63 +22,91 @@ class FinanceRepositoryImpl implements FinanceRepository {
     this.networkInfo,
   });
 
+  FeeVoucherModel _voucherToModel(FeeVoucher voucher) => FeeVoucherModel(
+        id: voucher.id,
+        studentId: voucher.studentId,
+        studentName: voucher.studentName,
+        rollNumber: voucher.rollNumber,
+        month: voucher.month,
+        totalAmount: voucher.totalAmount,
+        paidAmount: voucher.paidAmount,
+        status: voucher.status,
+        dueDate: voucher.dueDate,
+        paymentDate: voucher.paymentDate,
+      );
+
+  FinancialTransactionModel _transactionToModel(
+          FinancialTransaction transaction) =>
+      FinancialTransactionModel(
+        id: transaction.id,
+        title: transaction.title,
+        category: transaction.category,
+        amount: transaction.amount,
+        type: transaction.type,
+        date: transaction.date,
+        referenceNumber: transaction.referenceNumber,
+      );
+
   @override
   Future<List<FeeVoucher>> getFeeVouchers() async {
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteVouchers = await remoteDataSource!.getFeeVouchers();
-        return remoteVouchers;
-      } catch (_) {
-        return await localDataSource.getFeeVouchers();
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getFeeVouchers();
     }
-    return await localDataSource.getFeeVouchers();
+    return localDataSource.getFeeVouchers();
   }
 
   @override
   Future<List<FinancialTransaction>> getTransactions() async {
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteTx = await remoteDataSource!.getTransactions();
-        return remoteTx;
-      } catch (_) {
-        return await localDataSource.getTransactions();
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getTransactions();
     }
-    return await localDataSource.getTransactions();
+    return localDataSource.getTransactions();
+  }
+
+  @override
+  Future<void> createFeeVoucher(FeeVoucher voucher) async {
+    final model = _voucherToModel(voucher);
+    if (remoteDataSource != null) {
+      await remoteDataSource!.createFeeVoucher(model);
+      return;
+    }
+    await localDataSource.createFeeVoucher(model);
   }
 
   @override
   Future<void> submitFeePayment(String voucherId, double amountPaid) async {
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        await remoteDataSource!.submitFeePayment(voucherId, amountPaid);
-      } catch (_) {}
+    if (remoteDataSource != null) {
+      await remoteDataSource!.submitFeePayment(voucherId, amountPaid);
+      return;
     }
     await localDataSource.submitFeePayment(voucherId, amountPaid);
   }
 
   @override
-  Future<void> addExpenseTransaction(FinancialTransaction transaction) async {
-    final model = FinancialTransactionModel(
-      id: transaction.id,
-      title: transaction.title,
-      category: transaction.category,
-      amount: transaction.amount,
-      type: transaction.type,
-      date: transaction.date,
-      referenceNumber: transaction.referenceNumber,
-    );
+  Future<void> deleteFeeVoucher(String voucherId) async {
+    if (remoteDataSource != null) {
+      await remoteDataSource!.deleteFeeVoucher(voucherId);
+      return;
+    }
+    await localDataSource.deleteFeeVoucher(voucherId);
+  }
 
-    final isOnline = await networkInfo?.isConnected ?? false;
-    if (isOnline && remoteDataSource != null) {
-      try {
-        await remoteDataSource!.addExpenseTransaction(model);
-      } catch (_) {}
+  @override
+  Future<void> addExpenseTransaction(FinancialTransaction transaction) async {
+    final model = _transactionToModel(transaction);
+    if (remoteDataSource != null) {
+      await remoteDataSource!.addExpenseTransaction(model);
+      return;
     }
     await localDataSource.addExpenseTransaction(model);
+  }
+
+  @override
+  Future<void> deleteTransaction(String transactionId) async {
+    if (remoteDataSource != null) {
+      await remoteDataSource!.deleteTransaction(transactionId);
+      return;
+    }
+    await localDataSource.deleteTransaction(transactionId);
   }
 }

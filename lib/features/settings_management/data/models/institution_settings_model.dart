@@ -1,5 +1,22 @@
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 
+/// Honest defaults used when the `institution_settings` table has no row
+/// yet (and as the starting state of the in-memory local store in tests).
+///
+/// Phase 2: no fake address/phone/email. Empty fields stay empty until an
+/// admin saves real values from the Settings page.
+const InstitutionSettingsModel defaultInstitutionSettings =
+    InstitutionSettingsModel(
+  institutionName: 'Faiz-ul-Kitab Madrasa',
+  address: '',
+  contactPhone: '',
+  email: '',
+  academicYear: '1447-1448 AH',
+  isDarkMode: false,
+  language: 'Urdu / English',
+  autoBackupEnabled: false,
+);
+
 class InstitutionSettingsModel extends InstitutionSettings {
   const InstitutionSettingsModel({
     required super.institutionName,
@@ -14,14 +31,17 @@ class InstitutionSettingsModel extends InstitutionSettings {
 
   factory InstitutionSettingsModel.fromJson(Map<String, dynamic> json) {
     return InstitutionSettingsModel(
-      institutionName: json['institution_name'] as String? ?? 'Faiz-ul-Kitab Madrasa',
-      address: json['address'] as String? ?? 'Main Campus, Sector 4, City',
-      contactPhone: json['contact_phone'] as String? ?? '+92 42 111 222 333',
-      email: json['email'] as String? ?? 'admin@faizulkitab.edu.pk',
-      academicYear: json['academic_year'] as String? ?? '1447-1448 AH (2026)',
+      institutionName: json['institution_name'] as String? ??
+          defaultInstitutionSettings.institutionName,
+      address: json['address'] as String? ?? '',
+      contactPhone: json['contact_phone'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      academicYear: json['academic_year'] as String? ??
+          defaultInstitutionSettings.academicYear,
       isDarkMode: json['is_dark_mode'] as bool? ?? false,
-      language: json['language'] as String? ?? 'English / Urdu',
-      autoBackupEnabled: json['auto_backup_enabled'] as bool? ?? true,
+      language:
+          json['language'] as String? ?? defaultInstitutionSettings.language,
+      autoBackupEnabled: json['auto_backup_enabled'] as bool? ?? false,
     );
   }
 
@@ -37,4 +57,9 @@ class InstitutionSettingsModel extends InstitutionSettings {
       'auto_backup_enabled': autoBackupEnabled,
     };
   }
+
+  /// Payload for the Supabase `institution_settings` table. The column
+  /// names already match [toJson]; `id` is intentionally omitted so an
+  /// insert lets Postgres generate it and an update never rewrites it.
+  Map<String, dynamic> toSupabaseJson() => toJson();
 }

@@ -8,6 +8,9 @@ abstract class TeacherRemoteDataSource {
   Future<TeacherModel?> getTeacherByEmail(String email);
   Future<void> addTeacher(TeacherModel teacher);
   Future<List<TeacherModel>> searchTeachers(String query);
+
+  /// Sets `teachers.status` (e.g. 'Active' / 'Inactive').
+  Future<void> updateTeacherStatus(String teacherId, String status);
 }
 
 /// Teachers backed by the real Supabase `teachers` table.
@@ -82,5 +85,24 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
     }
     final data = await request.order('joining_date', ascending: false);
     return _mapList(data);
+  }
+
+  @override
+  Future<void> updateTeacherStatus(String teacherId, String status) async {
+    if (!isUuidValue(teacherId)) {
+      throw ArgumentError(
+          'Cannot update a teacher without a valid database id.');
+    }
+    // .select() so an RLS-denied update (0 rows, no PostgREST error)
+    // surfaces as a failure instead of looking successful.
+    final updated = await _client
+        .from('teachers')
+        .update({'status': status})
+        .eq('id', teacherId)
+        .select('id');
+    if ((updated as List).isEmpty) {
+      throw StateError(
+          'Teacher status was not updated. You may not have permission to change it.');
+    }
   }
 }

@@ -1,4 +1,7 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/reports_management/data/models/report_item_model.dart';
+import 'package:faiz_ul_kitab/features/reports_management/data/reports_aggregation.dart';
 import 'package:faiz_ul_kitab/features/reports_management/domain/entities/report_item.dart';
 
 abstract class ReportsRemoteDataSource {
@@ -7,57 +10,71 @@ abstract class ReportsRemoteDataSource {
       ReportCategory? category);
 }
 
+/// Reports computed from the real Supabase tables (students, teachers,
+/// attendance_records, fee_vouchers, financial_transactions,
+/// hifz_records).
+///
+/// Phase 2 removed the hardcoded demo report metrics. Every query error
+/// propagates to the UI; empty tables honestly produce reports with zero
+/// metrics. The math itself lives in the pure [buildReports] function.
 class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
-  final List<ReportItemModel> _reports = [
-    ReportItemModel(
-      id: 'rep_rem_001',
-      title: 'Monthly Financial Audit Report',
-      description: 'Comprehensive breakdown of tuition income, payroll expenses, and operational overhead.',
-      category: ReportCategory.financial,
-      generatedDate: DateTime.now(),
-      summaryMetrics: const {
-        'Total Fee Collected': 'PKR 450,000',
-        'Total Expenses': 'PKR 280,000',
-        'Net Operating Surplus': 'PKR 170,000',
-      },
-    ),
-    ReportItemModel(
-      id: 'rep_rem_002',
-      title: 'Monthly Student & Staff Attendance Audit',
-      description: 'Percentage representation of daily presence, tardiness, and leaves.',
-      category: ReportCategory.attendance,
-      generatedDate: DateTime.now(),
-      summaryMetrics: const {
-        'Overall Student Attendance': '94.2%',
-        'Overall Faculty Attendance': '98.5%',
-        'Average Monthly Leaves': '1.8 Days',
-      },
-    ),
-    ReportItemModel(
-      id: 'rep_rem_003',
-      title: 'Hifz Para Completion Summary',
-      description: 'Milestone tracking for students completing full Hifz-ul-Quran certification.',
-      category: ReportCategory.academic,
-      generatedDate: DateTime.now(),
-      summaryMetrics: const {
-        'Active Hifz Students': '42 Students',
-        'Completed Huffaz (2026)': '8 Students',
-        'Average Progress': '18.4 Paras',
-      },
-    ),
-  ];
+  final SupabaseClientService? supabaseService;
+
+  ReportsRemoteDataSourceImpl({this.supabaseService});
+
+  SupabaseClient get _client => resolveSupabaseClient(supabaseService);
+
+  String _formatDate(DateTime dt) {
+    return '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+
+  List<Map<String, dynamic>> _rows(Object? data) {
+    return (data as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
 
   @override
   Future<List<ReportItemModel>> getAvailableReports() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return List.from(_reports);
+    final client = _client;
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final nextMonthStart = DateTime(now.year, now.month + 1, 1);
+
+    // Attendance uses a gte/lt month range, which works whether the
+    // `date` column is a Postgres date or a timestamp.
+    final results = await Future.wait<dynamic>([
+      client.from('students').select('id, is_hifz_student, is_active'),
+      client.from('teachers').select('id, status, department'),
+      client
+          .from('attendance_records')
+          .select('type, status, date')
+          .gte('date', _formatDate(monthStart))
+          .lt('date', _formatDate(nextMonthStart)),
+      client
+          .from('fee_vouchers')
+          .select('total_amount, paid_amount, payment_date'),
+      client.from('financial_transactions').select('amount, type, date'),
+      client.from('hifz_records').select(
+          'student_id, student_name, roll_number, current_para, record_date'),
+    ]);
+
+    return buildReports(
+      students: _rows(results[0]),
+      teachers: _rows(results[1]),
+      attendanceThisMonth: _rows(results[2]),
+      feeVouchers: _rows(results[3]),
+      financialTransactions: _rows(results[4]),
+      hifzRecords: _rows(results[5]),
+      now: now,
+    );
   }
 
   @override
   Future<List<ReportItemModel>> filterReportsByCategory(
       ReportCategory? category) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (category == null) return List.from(_reports);
-    return _reports.where((r) => r.category == category).toList();
+    final reports = await getAvailableReports();
+    if (category == null) return reports;
+    return reports.where((r) => r.category == category).toList();
   }
 }

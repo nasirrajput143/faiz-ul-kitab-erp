@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/settings_management/data/datasources/settings_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/settings_management/data/datasources/settings_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/settings_management/data/repositories/settings_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 import 'package:faiz_ul_kitab/features/settings_management/presentation/bloc/settings_bloc.dart';
@@ -24,6 +25,7 @@ class SettingsPage extends StatelessWidget {
       create: (context) => SettingsBloc(
         repository: SettingsRepositoryImpl(
           localDataSource: SettingsLocalDataSourceImpl(),
+          remoteDataSource: SettingsRemoteDataSourceImpl(),
         ),
       )..add(LoadSettingsEvent()),
       child: const SettingsView(),
@@ -126,14 +128,23 @@ class _SettingsViewState extends State<SettingsView> {
                         urduLabel: 'رپورٹس و ڈیٹا',
                         icon: Icons.analytics_rounded,
                         color: Colors.indigo.shade600,
-                        onTap: () => context.pushNamed(RouteNames.reportsOverview),
+                        onTap: () =>
+                            context.pushNamed(RouteNames.reportsOverview),
                       ),
                       ShortcutItem(
                         label: 'Release Diagnostic',
                         urduLabel: 'سسٹم تشخیص',
                         icon: Icons.verified_user_rounded,
                         color: Colors.teal.shade700,
-                        onTap: () => context.pushNamed(RouteNames.releaseStatus),
+                        onTap: () =>
+                            context.pushNamed(RouteNames.releaseStatus),
+                      ),
+                      ShortcutItem(
+                        label: 'User Accounts',
+                        urduLabel: 'صارف اکاؤنٹس',
+                        icon: Icons.manage_accounts_rounded,
+                        color: Colors.deepPurple.shade600,
+                        onTap: () => context.pushNamed(RouteNames.userAccounts),
                       ),
                     ],
                   ),

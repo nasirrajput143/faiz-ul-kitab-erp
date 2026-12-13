@@ -21,7 +21,8 @@ class FakeAdminAuthBloc extends AuthBloc {
   FakeAdminAuthBloc()
       : super(
           repository: AuthRepositoryImpl(
-            remoteDataSource: FakeAuthRemoteDataSource(roleOnSignIn: UserRole.admin),
+            remoteDataSource:
+                FakeAuthRemoteDataSource(roleOnSignIn: UserRole.admin),
           ),
         ) {
     emit(
@@ -49,8 +50,12 @@ class FakeResultsDataSource implements ResultsRemoteDataSource {
       byRoll[rollNumber] ?? [];
 
   @override
-  Future<List<ExamResultModel>> getResultsForDepartment(String department) async =>
-      byRoll.values.expand((e) => e).where((r) => r.department == department).toList();
+  Future<List<ExamResultModel>> getResultsForDepartment(
+          String department) async =>
+      byRoll.values
+          .expand((e) => e)
+          .where((r) => r.department == department)
+          .toList();
 
   @override
   Future<List<ExamResultModel>> getAllResults() async =>
@@ -59,6 +64,13 @@ class FakeResultsDataSource implements ResultsRemoteDataSource {
   @override
   Future<void> submitExamResult(ExamResultModel result) async {
     byRoll.putIfAbsent(result.rollNumber, () => []).add(result);
+  }
+
+  @override
+  Future<void> deleteResult(String id) async {
+    for (final results in byRoll.values) {
+      results.removeWhere((r) => r.id == id);
+    }
   }
 }
 
@@ -81,7 +93,8 @@ class FakeAttendanceDataSource implements AttendanceRemoteDataSource {
       [];
 
   @override
-  Future<List<AttendanceRecordModel>> getAttendanceByDate(DateTime date) async =>
+  Future<List<AttendanceRecordModel>> getAttendanceByDate(
+          DateTime date) async =>
       [];
 }
 
@@ -90,11 +103,15 @@ class FakeHifzDataSource implements HifzRemoteDataSource {
   Future<List<HifzRecordModel>> getHifzRecords() async => [];
 
   @override
-  Future<List<HifzRecordModel>> getHifzRecordsForStudent(String studentId) async =>
+  Future<List<HifzRecordModel>> getHifzRecordsForStudent(
+          String studentId) async =>
       [];
 
   @override
   Future<void> saveHifzRecord(HifzRecordModel record) async {}
+
+  @override
+  Future<void> deleteHifzRecord(String recordId) async {}
 }
 
 class FakeStudentDataSource implements StudentRemoteDataSource {
@@ -139,13 +156,18 @@ StudentModel _student(String id, String roll, String name) => StudentModel(
 
 void main() {
   group('Full Performance Report Student Isolation Tests', () {
-    test('getStudentByEmail returns null for unrecognized admin email instead of Muhammad Ali', () async {
-      final ds = FakeStudentDataSource([_student('std_1', 'FK-2026-001', 'Muhammad Ali')]);
+    test(
+        'getStudentByEmail returns null for unrecognized admin email instead of Muhammad Ali',
+        () async {
+      final ds = FakeStudentDataSource(
+          [_student('std_1', 'FK-2026-001', 'Muhammad Ali')]);
       final result = await ds.getStudentByEmail('nasirrajput1987@gmail.com');
       expect(result, isNull);
     });
 
-    testWidgets('Opening Huzaifa Performance Report shows only Huzaifa and No Records Available', (tester) async {
+    testWidgets(
+        'Opening Huzaifa Performance Report shows only Huzaifa and No Records Available',
+        (tester) async {
       final huzaifa = _student('uuid-huzaifa-010', '010', 'huzaifa');
       final authBloc = FakeAdminAuthBloc();
 
@@ -199,7 +221,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Opening Muhammad Ali Performance Report shows Muhammad Ali data', (tester) async {
+    testWidgets(
+        'Opening Muhammad Ali Performance Report shows Muhammad Ali data',
+        (tester) async {
       final ali = _student('std_1', 'FK-2026-001', 'Muhammad Ali');
       final authBloc = FakeAdminAuthBloc();
 

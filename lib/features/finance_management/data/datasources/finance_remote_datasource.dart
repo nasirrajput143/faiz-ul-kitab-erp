@@ -1,103 +1,169 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
-import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
 
 abstract class FinanceRemoteDataSource {
   Future<List<FeeVoucherModel>> getFeeVouchers();
   Future<List<FeeVoucherModel>> getVouchersForStudent(String studentId);
   Future<List<FinancialTransactionModel>> getTransactions();
+  Future<void> createFeeVoucher(FeeVoucherModel voucher);
   Future<void> submitFeePayment(String voucherId, double amountPaid);
+  Future<void> deleteFeeVoucher(String voucherId);
+
+  /// Inserts any ledger entry (income or expense) despite the legacy name.
   Future<void> addExpenseTransaction(FinancialTransactionModel transaction);
+  Future<void> deleteTransaction(String transactionId);
 }
 
+/// Finance backed by the real Supabase `fee_vouchers` and
+/// `financial_transactions` tables.
+///
+/// Phase 2 removed the hardcoded demo vouchers/transactions that were
+/// silently shown whenever the query failed or the table was empty. Errors
+/// now propagate to the UI and an empty table shows an empty state.
 class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
-  final List<FeeVoucherModel> _vouchers = [
-    FeeVoucherModel(
-      id: 'fvc_rem_1',
-      studentId: 'st_101',
-      studentName: 'Muhammad Ahmed',
-      rollNumber: 'FK-101',
-      month: 'August 2026',
-      totalAmount: 3500.0,
-      paidAmount: 3500.0,
-      status: FeeStatus.paid,
-      dueDate: DateTime(2026, 8, 10),
-      paymentDate: DateTime(2026, 8, 5),
-    ),
-    FeeVoucherModel(
-      id: 'fvc_rem_2',
-      studentId: 'st_102',
-      studentName: 'Abdullah Khan',
-      rollNumber: 'FK-102',
-      month: 'August 2026',
-      totalAmount: 4000.0,
-      paidAmount: 2000.0,
-      status: FeeStatus.partial,
-      dueDate: DateTime(2026, 8, 10),
-      paymentDate: DateTime(2026, 8, 8),
-    ),
-  ];
+  final SupabaseClientService? supabaseService;
 
-  final List<FinancialTransactionModel> _transactions = [
-    FinancialTransactionModel(
-      id: 'ftx_rem_1',
-      title: 'Monthly Utility Bill (Electricity)',
-      category: 'Utilities',
-      amount: 18500.0,
-      type: TransactionType.expense,
-      date: DateTime(2026, 8, 2),
-      referenceNumber: 'UTIL-2026-08',
-    ),
-  ];
+  FinanceRemoteDataSourceImpl({this.supabaseService});
+
+  SupabaseClient get _client => resolveSupabaseClient(supabaseService);
 
   @override
   Future<List<FeeVoucherModel>> getFeeVouchers() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return List.from(_vouchers);
+    final data = await _client
+        .from('fee_vouchers')
+        .select()
+        .order('due_date', ascending: false);
+    return (data as List<dynamic>)
+        .map((item) =>
+            FeeVoucherModel.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
   }
 
   @override
   Future<List<FeeVoucherModel>> getVouchersForStudent(String studentId) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    return _vouchers.where((v) => v.studentId == studentId || v.rollNumber == studentId).toList();
+    final query = _client.from('fee_vouchers').select();
+    final data = isUuidValue(studentId)
+        ? await query
+            .eq('student_id', studentId)
+            .order('due_date', ascending: false)
+        : await query
+            .eq('roll_number', studentId)
+            .order('due_date', ascending: false);
+    return (data as List<dynamic>)
+        .map((item) =>
+            FeeVoucherModel.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
   }
 
   @override
   Future<List<FinancialTransactionModel>> getTransactions() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return List.from(_transactions);
+    final data = await _client
+        .from('financial_transactions')
+        .select()
+        .order('date', ascending: false);
+    return (data as List<dynamic>)
+        .map((item) => FinancialTransactionModel.fromJson(
+            Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  @override
+  Future<void> createFeeVoucher(FeeVoucherModel voucher) async {
+    await _client.from('fee_vouchers').insert(voucher.toSupabaseJson());
   }
 
   @override
   Future<void> submitFeePayment(String voucherId, double amountPaid) async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    final index = _vouchers.indexWhere((v) => v.id == voucherId);
-    if (index != -1) {
-      final old = _vouchers[index];
-      final newPaid = old.paidAmount + amountPaid;
-      final newStatus = newPaid >= old.totalAmount
-          ? FeeStatus.paid
-          : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
-      _vouchers[index] = FeeVoucherModel(
-        id: old.id,
-        studentId: old.studentId,
-        studentName: old.studentName,
-        rollNumber: old.rollNumber,
-        month: old.month,
-        totalAmount: old.totalAmount,
-        paidAmount: newPaid,
-        status: newStatus,
-        dueDate: old.dueDate,
-        paymentDate: DateTime.now(),
+    if (amountPaid <= 0) {
+      throw Exception('Payment amount must be greater than zero.');
+    }
+    final key = voucherId.trim();
+    final voucher = await _resolveVoucher(key);
+    if (voucher == null) {
+      throw Exception(
+        'No fee voucher found for "$key". Enter a valid voucher ID or a '
+        'roll number with an outstanding balance.',
       );
     }
+
+    final newPaid = voucher.paidAmount + amountPaid;
+    final newStatus = newPaid >= voucher.totalAmount
+        ? FeeStatus.paid
+        : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
+    final today = _dateOnly(DateTime.now());
+
+    await _client.from('fee_vouchers').update({
+      'paid_amount': newPaid,
+      'status': newStatus.name,
+      'payment_date': today,
+    }).eq('id', voucher.id);
+
+    await _client.from('financial_transactions').insert({
+      'title': 'Fee Collection - ${voucher.studentName}',
+      'category': 'Tuition Fee',
+      'amount': amountPaid,
+      'type': 'income',
+      'date': today,
+      'reference_number': 'REC-${_shortSuffix()}',
+    });
+  }
+
+  /// Resolves [key] as a voucher uuid, or as a roll number whose latest
+  /// voucher with an outstanding balance receives the payment.
+  Future<FeeVoucherModel?> _resolveVoucher(String key) async {
+    if (isUuidValue(key)) {
+      final data = await _client
+          .from('fee_vouchers')
+          .select()
+          .eq('id', key)
+          .maybeSingle();
+      if (data == null) return null;
+      return FeeVoucherModel.fromJson(Map<String, dynamic>.from(data));
+    }
+    final vouchers = await getVouchersForStudent(key);
+    for (final voucher in vouchers) {
+      if (voucher.remainingAmount > 0) return voucher;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> deleteFeeVoucher(String voucherId) async {
+    if (!isUuidValue(voucherId)) {
+      throw Exception('This voucher has no saved record to delete.');
+    }
+    await _client.from('fee_vouchers').delete().eq('id', voucherId);
   }
 
   @override
   Future<void> addExpenseTransaction(
       FinancialTransactionModel transaction) async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    _transactions.add(transaction);
+    await _client
+        .from('financial_transactions')
+        .insert(transaction.toSupabaseJson());
+  }
+
+  @override
+  Future<void> deleteTransaction(String transactionId) async {
+    if (!isUuidValue(transactionId)) {
+      throw Exception('This entry has no saved record to delete.');
+    }
+    await _client
+        .from('financial_transactions')
+        .delete()
+        .eq('id', transactionId);
+  }
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  static String _shortSuffix() {
+    final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+    return stamp.substring(stamp.length - 6);
   }
 }

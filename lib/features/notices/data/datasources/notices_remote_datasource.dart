@@ -7,6 +7,7 @@ abstract class NoticesRemoteDataSource {
       {required String role, String? department});
   Future<List<NoticeModel>> getAllNotices();
   Future<void> createNotice(NoticeModel notice);
+  Future<void> deleteNotice(String id);
 }
 
 /// Notices backed by the real Supabase `notices` table
@@ -91,5 +92,20 @@ class NoticesRemoteDataSourceImpl implements NoticesRemoteDataSource {
   @override
   Future<void> createNotice(NoticeModel notice) async {
     await _client.from('notices').insert(notice.toSupabaseJson());
+  }
+
+  @override
+  Future<void> deleteNotice(String id) async {
+    if (!isUuidValue(id)) {
+      throw ArgumentError('Cannot delete a notice without a valid id.');
+    }
+    // .select() so an RLS-denied delete (0 rows, no PostgREST error)
+    // surfaces as a failure instead of looking successful.
+    final deleted =
+        await _client.from('notices').delete().eq('id', id).select('id');
+    if ((deleted as List).isEmpty) {
+      throw StateError(
+          'Notice was not deleted. You may not have permission to delete it.');
+    }
   }
 }

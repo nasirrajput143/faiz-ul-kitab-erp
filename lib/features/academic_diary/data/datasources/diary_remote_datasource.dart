@@ -6,6 +6,7 @@ abstract class DiaryRemoteDataSource {
   Future<List<StudentDiaryModel>> getDiaryForStudent(String rollNumber);
   Future<List<StudentDiaryModel>> getDiaryForDepartment(String department);
   Future<void> submitDiaryEntry(StudentDiaryModel entry);
+  Future<void> deleteDiaryEntry(String id);
 }
 
 /// Diary backed by the real Supabase `student_diaries` table
@@ -52,5 +53,23 @@ class DiaryRemoteDataSourceImpl implements DiaryRemoteDataSource {
   @override
   Future<void> submitDiaryEntry(StudentDiaryModel entry) async {
     await _client.from('student_diaries').insert(entry.toSupabaseJson());
+  }
+
+  @override
+  Future<void> deleteDiaryEntry(String id) async {
+    if (!isUuidValue(id)) {
+      throw ArgumentError('Cannot delete a diary entry without a valid id.');
+    }
+    // .select() so an RLS-denied delete (0 rows, no PostgREST error)
+    // surfaces as a failure instead of looking successful.
+    final deleted = await _client
+        .from('student_diaries')
+        .delete()
+        .eq('id', id)
+        .select('id');
+    if ((deleted as List).isEmpty) {
+      throw StateError(
+          'Diary entry was not deleted. You may not have permission to delete it.');
+    }
   }
 }

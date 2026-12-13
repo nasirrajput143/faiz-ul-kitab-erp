@@ -7,6 +7,7 @@ abstract class TimetableRemoteDataSource {
   Future<List<TimetableModel>> getTimetableForTeacher(String teacherName);
   Future<List<TimetableModel>> getAllTimetableEntries();
   Future<void> addTimetableEntry(TimetableModel entry);
+  Future<void> deleteTimetableEntry(String id);
 }
 
 /// Timetable backed by the real Supabase `timetable_entries` table
@@ -57,5 +58,24 @@ class TimetableRemoteDataSourceImpl implements TimetableRemoteDataSource {
   @override
   Future<void> addTimetableEntry(TimetableModel entry) async {
     await _client.from('timetable_entries').insert(entry.toSupabaseJson());
+  }
+
+  @override
+  Future<void> deleteTimetableEntry(String id) async {
+    if (!isUuidValue(id)) {
+      throw ArgumentError(
+          'Cannot delete a timetable entry without a valid id.');
+    }
+    // .select() so an RLS-denied delete (0 rows, no PostgREST error)
+    // surfaces as a failure instead of looking successful.
+    final deleted = await _client
+        .from('timetable_entries')
+        .delete()
+        .eq('id', id)
+        .select('id');
+    if ((deleted as List).isEmpty) {
+      throw StateError(
+          'Timetable entry was not deleted. You may not have permission to delete it.');
+    }
   }
 }
