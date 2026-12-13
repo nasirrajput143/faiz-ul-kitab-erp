@@ -65,6 +65,27 @@ Future<Uint8List> buildFeeReceiptPdf(
           pw.Divider(color: PdfColors.grey400),
           pdfLabelRow(
               'Total Amount', formatPdfMoney(voucher.totalAmount), fonts),
+          // Phase 6b: discount / late fine lines only when present,
+          // so old receipts print exactly as before.
+          if (voucher.hasDiscount)
+            pdfLabelRow(
+              voucher.discountReason == null ||
+                      voucher.discountReason!.trim().isEmpty
+                  ? 'Discount'
+                  : 'Discount (${voucher.discountReason!.trim()})',
+              '- ${formatPdfMoney(voucher.discountAmount)}',
+              fonts,
+            ),
+          if (voucher.hasLateFine)
+            pdfLabelRow(
+              'Late Fine',
+              '+ ${formatPdfMoney(voucher.lateFineAmount)}',
+              fonts,
+            ),
+          if (voucher.hasDiscount || voucher.hasLateFine)
+            pdfLabelRow(
+                'Payable Amount', formatPdfMoney(voucher.payableAmount), fonts,
+                boldValue: true),
           pdfLabelRow('Paid Amount', formatPdfMoney(voucher.paidAmount), fonts),
           pdfLabelRow('Balance Due', formatPdfMoney(balance), fonts,
               boldValue: true),

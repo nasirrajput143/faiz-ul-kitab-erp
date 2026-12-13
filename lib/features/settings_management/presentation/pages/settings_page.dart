@@ -201,6 +201,21 @@ class _SettingsViewState extends State<SettingsView> {
                           context.pushNamed(RouteNames.reportsOverview),
                     ),
                     ShortcutItem(
+                      label: 'Classes & Subjects',
+                      urduLabel: 'کلاسز و مضامین',
+                      icon: Icons.class_rounded,
+                      color: Colors.teal.shade700,
+                      onTap: () =>
+                          context.pushNamed(RouteNames.structureManagement),
+                    ),
+                    ShortcutItem(
+                      label: 'Exams & Grading',
+                      urduLabel: 'امتحانات و گریڈنگ',
+                      icon: Icons.grading_rounded,
+                      color: Colors.green.shade700,
+                      onTap: () => context.pushNamed(RouteNames.exams),
+                    ),
+                    ShortcutItem(
                       label: 'User Accounts',
                       urduLabel: 'صارف اکاؤنٹس',
                       icon: Icons.manage_accounts_rounded,

@@ -27,6 +27,31 @@ class RouteNames {
   static const String expenseLedger = 'expenseLedger';
   static const String expenseLedgerPath = '/finance/expenses';
 
+  // Phase 6b finance depth + payroll + donations. All under /finance,
+  // so only admin/principal/accountant reach them (router role gate);
+  // payroll manage actions are further gated in the pages + RLS
+  // (accountant read-only).
+  static const String feeStructures = 'feeStructures';
+  static const String feeStructuresPath = '/finance/structures';
+
+  static const String concessions = 'concessions';
+  static const String concessionsPath = '/finance/concessions';
+
+  static const String duesAgeing = 'duesAgeing';
+  static const String duesAgeingPath = '/finance/dues';
+
+  static const String paymentHistory = 'paymentHistory';
+  static const String paymentHistoryPath = '/finance/payments';
+
+  static const String donations = 'donations';
+  static const String donationsPath = '/finance/donations';
+
+  static const String payroll = 'payroll';
+  static const String payrollPath = '/finance/payroll';
+
+  static const String salaryProfiles = 'salaryProfiles';
+  static const String salaryProfilesPath = '/finance/salary-profiles';
+
   // Attendance Management Routes
   static const String markAttendance = 'markAttendance';
   static const String markAttendancePath = '/attendance/mark';
@@ -105,6 +130,24 @@ class RouteNames {
 
   static const String timetableManagement = 'timetableManagement';
   static const String timetableManagementPath = '/academics/timetable/manage';
+
+  // Phase 6a structure: classes/sections/subjects/years/promotion.
+  // Under /academics so teachers can read it; manage actions are
+  // admin/principal-gated in the page (and by RLS).
+  static const String structureManagement = 'structureManagement';
+  static const String structureManagementPath = '/academics/structure';
+
+  // Phase 6c exams depth. Under /academics so teachers reach it
+  // (marks entry); parent/student route gate does not include it —
+  // they see published results inside their portals/results page.
+  static const String exams = 'exams';
+  static const String examsPath = '/academics/exams';
+
+  // Phase 6c Hifz student progress (target/trend/completion/sanad).
+  // Under /hifz so teacher + parent/student read paths keep working;
+  // completion actions are admin/principal-gated in the page + RLS.
+  static const String hifzStudentProgress = 'hifzStudentProgress';
+  static const String hifzStudentProgressPath = '/hifz/student';
 
   // Communication & Notices Routes
   static const String notices = 'notices';

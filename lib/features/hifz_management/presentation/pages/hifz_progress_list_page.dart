@@ -521,6 +521,18 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    icon: const Icon(Icons.trending_up_rounded),
+                    tooltip: 'Hifz Progress / پیش رفت',
+                    onPressed: () => context.pushNamed(
+                      RouteNames.hifzStudentProgress,
+                      queryParameters: {
+                        'studentId': record.studentId as String,
+                        'roll': record.rollNumber as String,
+                        'name': record.studentName as String,
+                      },
+                    ),
+                  ),
                   if (canDelete)
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.red),

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:faiz_ul_kitab/core/export/pdf_common.dart';
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
 import 'package:faiz_ul_kitab/features/academic_results/data/models/exam_result_model.dart';
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 
@@ -30,15 +31,45 @@ double reportCardOverallPercentage(List<ExamResultModel> results) {
   return (obtained / total) * 100;
 }
 
-/// Letter grade for an overall percentage, matching the scale used when
-/// results are entered (see ExamResultModel).
-String reportCardGrade(double percentage) {
-  if (percentage >= 90) return 'A+';
-  if (percentage >= 80) return 'A';
-  if (percentage >= 70) return 'B';
-  if (percentage >= 60) return 'C';
-  if (percentage >= 50) return 'D';
-  return 'F';
+/// Letter grade for an overall percentage, through the ONE app-wide
+/// grading scale (Phase 6c; [scale] is the institution's configured
+/// scale when known, otherwise the default A+>=90 ... F<50).
+String reportCardGrade(double percentage, [GradingScale? scale]) =>
+    gradeForPercentage(percentage, scale);
+
+/// Extra report-card context for Phase 6c exams. All optional: the
+/// legacy report card (no exam selected) renders exactly as before.
+class ReportCardExamInfo {
+  final String examName;
+  final String term;
+  final String academicYear;
+
+  /// Dense-rank class position (and section position when known).
+  final int? position;
+  final int? sectionPosition;
+  final String sectionName;
+
+  /// e.g. "Present 42 / 45 days (93.3%)" for the exam period, when
+  /// attendance records make it computable.
+  final String attendanceSummary;
+
+  /// Overall Pass/Fail against subject pass marks, when known.
+  final bool? isPass;
+
+  /// Configured grading scale; null = default scale.
+  final GradingScale? gradingScale;
+
+  const ReportCardExamInfo({
+    this.examName = '',
+    this.term = '',
+    this.academicYear = '',
+    this.position,
+    this.sectionPosition,
+    this.sectionName = '',
+    this.attendanceSummary = '',
+    this.isPass,
+    this.gradingScale,
+  });
 }
 
 /// Builds an A4 report card PDF: institution letterhead, student info,
@@ -52,8 +83,9 @@ String reportCardGrade(double percentage) {
 Future<Uint8List> buildReportCardPdf(
   ReportCardStudent student,
   List<ExamResultModel> results,
-  InstitutionSettings institution,
-) async {
+  InstitutionSettings institution, {
+  ReportCardExamInfo? examInfo,
+}) async {
   final fonts = await loadPdfFonts();
   final doc = pw.Document(
     title:
@@ -64,7 +96,11 @@ Future<Uint8List> buildReportCardPdf(
   );
 
   final examTitles = results.map((r) => r.examTitle).toSet().toList()..sort();
-  final examTitle = examTitles.isEmpty ? '' : examTitles.join(', ');
+  final legacyExamTitle = examTitles.isEmpty ? '' : examTitles.join(', ');
+  final examTitle = (examInfo != null && examInfo.examName.trim().isNotEmpty)
+      ? examInfo.examName.trim()
+      : legacyExamTitle;
+  final scale = examInfo?.gradingScale ?? institution.gradingScale;
   final department = student.department.isNotEmpty
       ? student.department
       : (results.isEmpty ? '' : results.first.department);
@@ -125,8 +161,14 @@ Future<Uint8List> buildReportCardPdf(
           pdfLabelRow('Department / Class', department, fonts),
         if (examTitle.isNotEmpty)
           pdfLabelRow('Examination', examTitle, fonts, boldValue: true),
-        if (institution.academicYear.trim().isNotEmpty)
+        if (examInfo != null && examInfo.term.trim().isNotEmpty)
+          pdfLabelRow('Term', examInfo.term, fonts),
+        if ((examInfo?.academicYear.trim().isNotEmpty ?? false))
+          pdfLabelRow('Academic Year', examInfo!.academicYear, fonts)
+        else if (institution.academicYear.trim().isNotEmpty)
           pdfLabelRow('Academic Year', institution.academicYear, fonts),
+        if (examInfo != null && examInfo.sectionName.trim().isNotEmpty)
+          pdfLabelRow('Section', examInfo.sectionName, fonts),
         pw.SizedBox(height: 14),
         if (results.isEmpty)
           pw.Center(
@@ -161,11 +203,21 @@ Future<Uint8List> buildReportCardPdf(
                     cell(r.subject),
                     cell(formatPdfNumber(r.totalMarks),
                         align: pw.TextAlign.right),
-                    cell(formatPdfNumber(r.obtainedMarks),
+                    cell(
+                        r.isAbsent
+                            ? 'Absent'
+                            : formatPdfNumber(r.obtainedMarks),
                         align: pw.TextAlign.right),
-                    cell('${r.percentage.toStringAsFixed(1)}%',
+                    cell(
+                        r.isAbsent
+                            ? '-'
+                            : '${r.percentage.toStringAsFixed(1)}%',
                         align: pw.TextAlign.right),
-                    cell(r.grade, align: pw.TextAlign.center),
+                    cell(
+                        r.isAbsent
+                            ? 'Absent'
+                            : reportCardGrade(r.percentage, scale),
+                        align: pw.TextAlign.center),
                   ],
                 ),
               pw.TableRow(
@@ -178,7 +230,7 @@ Future<Uint8List> buildReportCardPdf(
                       bold: true, align: pw.TextAlign.right),
                   cell('${overall.toStringAsFixed(1)}%',
                       bold: true, align: pw.TextAlign.right),
-                  cell(reportCardGrade(overall),
+                  cell(reportCardGrade(overall, scale),
                       bold: true, align: pw.TextAlign.center),
                 ],
               ),
@@ -188,8 +240,22 @@ Future<Uint8List> buildReportCardPdf(
         pdfLabelRow(
             'Overall Percentage', '${overall.toStringAsFixed(1)}%', fonts,
             boldValue: true),
-        pdfLabelRow('Overall Grade', reportCardGrade(overall), fonts,
+        pdfLabelRow('Overall Grade', reportCardGrade(overall, scale), fonts,
             boldValue: true),
+        if (examInfo?.isPass != null)
+          pdfLabelRow('Result',
+              examInfo!.isPass! ? 'Pass / کامیاب' : 'Fail / ناکام', fonts,
+              boldValue: true),
+        if (examInfo?.position != null)
+          pdfLabelRow('Position in Class', '${examInfo!.position}', fonts,
+              boldValue: true),
+        if (examInfo?.sectionPosition != null)
+          pdfLabelRow(
+              'Position in Section', '${examInfo!.sectionPosition}', fonts,
+              boldValue: true),
+        if (examInfo != null && examInfo.attendanceSummary.trim().isNotEmpty)
+          pdfLabelRow(
+              'Attendance (Exam Period)', examInfo.attendanceSummary, fonts),
         if (remarks.isNotEmpty) ...[
           pw.SizedBox(height: 8),
           pw.Text('Teacher Remarks',

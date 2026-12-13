@@ -18,6 +18,30 @@ class HifzRecord extends Equatable {
   final DateTime? completionDate;
   final int totalParasCompleted;
 
+  // Phase 6c structured fields (columns added by
+  // supabase/phase6c_exams_hifz.sql). All optional and ADDITIONAL to
+  // the free-text sabaq/sabqi/manzil above, which keep working as
+  // before. Pre-SQL saves retry without these and tell the teacher.
+  final String? sabaqSurah;
+  final int? sabaqAyahFrom;
+  final int? sabaqAyahTo;
+  final int? sabqiPara;
+  final int? manzilPara;
+  final int? ghaltiCount;
+  final String? sabaqGrade;
+  final String? sabqiGrade;
+  final String? manzilGrade;
+  final int? targetPara;
+  final DateTime? targetDate;
+
+  /// 'daily' (default) or 'para_test'.
+  final String recordType;
+
+  /// Nazra track: 'qaida' / 'nazra' / 'tajweed', plus para/page.
+  final String? nazraLevel;
+  final int? nazraPara;
+  final int? nazraPage;
+
   const HifzRecord({
     required this.id,
     required this.studentId,
@@ -33,7 +57,41 @@ class HifzRecord extends Equatable {
     this.isCompletedHafiz = false,
     this.completionDate,
     this.totalParasCompleted = 1,
+    this.sabaqSurah,
+    this.sabaqAyahFrom,
+    this.sabaqAyahTo,
+    this.sabqiPara,
+    this.manzilPara,
+    this.ghaltiCount,
+    this.sabaqGrade,
+    this.sabqiGrade,
+    this.manzilGrade,
+    this.targetPara,
+    this.targetDate,
+    this.recordType = 'daily',
+    this.nazraLevel,
+    this.nazraPara,
+    this.nazraPage,
   });
+
+  /// True when any structured Phase 6c value is set — used to decide
+  /// whether a pre-SQL save actually dropped information.
+  bool get hasStructuredDetails =>
+      (sabaqSurah?.trim().isNotEmpty ?? false) ||
+      sabaqAyahFrom != null ||
+      sabaqAyahTo != null ||
+      sabqiPara != null ||
+      manzilPara != null ||
+      ghaltiCount != null ||
+      (sabaqGrade?.trim().isNotEmpty ?? false) ||
+      (sabqiGrade?.trim().isNotEmpty ?? false) ||
+      (manzilGrade?.trim().isNotEmpty ?? false) ||
+      targetPara != null ||
+      targetDate != null ||
+      recordType != 'daily' ||
+      (nazraLevel?.trim().isNotEmpty ?? false) ||
+      nazraPara != null ||
+      nazraPage != null;
 
   @override
   List<Object?> get props => [
@@ -51,6 +109,21 @@ class HifzRecord extends Equatable {
         isCompletedHafiz,
         completionDate,
         totalParasCompleted,
+        sabaqSurah,
+        sabaqAyahFrom,
+        sabaqAyahTo,
+        sabqiPara,
+        manzilPara,
+        ghaltiCount,
+        sabaqGrade,
+        sabqiGrade,
+        manzilGrade,
+        targetPara,
+        targetDate,
+        recordType,
+        nazraLevel,
+        nazraPara,
+        nazraPage,
       ];
 }
 
@@ -60,6 +133,19 @@ class HifzRecord extends Equatable {
 /// saved; only the remarks were dropped, and [message] says so. The
 /// bloc turns this into a success message carrying the notice instead
 /// of an error, so the teacher is not told the save failed.
+/// Thrown AFTER a Hifz record was saved but its structured Phase 6c
+/// fields could not be stored (supabase/phase6c_exams_hifz.sql not
+/// run yet). Same contract as [HifzRemarksNotSavedException]: the
+/// record saved; only the new details were dropped.
+class HifzStructuredNotSavedException implements Exception {
+  final String message;
+
+  const HifzStructuredNotSavedException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class HifzRemarksNotSavedException implements Exception {
   final String message;
 

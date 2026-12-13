@@ -1,13 +1,18 @@
 import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
-import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/finance_math.dart';
 
 abstract class FinanceLocalDataSource {
   Future<List<FeeVoucherModel>> getFeeVouchers();
   Future<List<FinancialTransactionModel>> getTransactions();
   Future<void> createFeeVoucher(FeeVoucherModel voucher);
-  Future<void> submitFeePayment(String voucherId, double amountPaid);
+  Future<FeePaymentResult> submitFeePayment(
+    String voucherId,
+    double amountPaid, {
+    PaymentMethod method = PaymentMethod.cash,
+  });
   Future<void> deleteFeeVoucher(String voucherId);
   Future<void> addExpenseTransaction(FinancialTransactionModel transaction);
   Future<void> deleteTransaction(String transactionId);
@@ -46,7 +51,11 @@ class FinanceLocalDataSourceImpl implements FinanceLocalDataSource {
   }
 
   @override
-  Future<void> submitFeePayment(String voucherId, double amountPaid) async {
+  Future<FeePaymentResult> submitFeePayment(
+    String voucherId,
+    double amountPaid, {
+    PaymentMethod method = PaymentMethod.cash,
+  }) async {
     if (amountPaid <= 0) {
       throw Exception('Payment amount must be greater than zero.');
     }
@@ -65,10 +74,14 @@ class FinanceLocalDataSourceImpl implements FinanceLocalDataSource {
     }
 
     final old = _vouchers[index];
+    if (amountPaid > old.remainingAmount) {
+      throw Exception('Amount exceeds the remaining balance.');
+    }
     final newPaid = old.paidAmount + amountPaid;
-    final newStatus = newPaid >= old.totalAmount
-        ? FeeStatus.paid
-        : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
+    final newStatus = voucherStatusFor(
+      payableAmount: old.payableAmount,
+      paidAmount: newPaid,
+    );
 
     _vouchers[index] = FeeVoucherModel(
       id: old.id,
@@ -81,6 +94,11 @@ class FinanceLocalDataSourceImpl implements FinanceLocalDataSource {
       status: newStatus,
       dueDate: old.dueDate,
       paymentDate: DateTime.now(),
+      discountAmount: old.discountAmount,
+      discountReason: old.discountReason,
+      lateFineAmount: old.lateFineAmount,
+      lateFineReason: old.lateFineReason,
+      classId: old.classId,
     );
 
     final stamp = DateTime.now().millisecondsSinceEpoch.toString();
@@ -96,6 +114,7 @@ class FinanceLocalDataSourceImpl implements FinanceLocalDataSource {
         referenceNumber: 'REC-${stamp.substring(stamp.length - 6)}',
       ),
     );
+    return FeePaymentResult(historyRecorded: true, voucherId: old.id);
   }
 
   @override

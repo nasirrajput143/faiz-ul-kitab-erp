@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/academic_results/data/datasources/results_remote_datasource.dart';
@@ -97,9 +98,7 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
         totalMarks: total,
         obtainedMarks: obtained,
         percentage: percent,
-        grade: percent >= 90
-            ? 'A+'
-            : (percent >= 80 ? 'A' : (percent >= 70 ? 'B' : 'C')),
+        grade: gradeForPercentage(percent),
         teacherRemarks: _remarksController.text.trim(),
         examDate: DateTime.now(),
       );

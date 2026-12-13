@@ -1,17 +1,28 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
+import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/core/utils/money_format.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
-import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/finance_math.dart';
 
 abstract class FinanceRemoteDataSource {
   Future<List<FeeVoucherModel>> getFeeVouchers();
   Future<List<FeeVoucherModel>> getVouchersForStudent(String studentId);
   Future<List<FinancialTransactionModel>> getTransactions();
   Future<void> createFeeVoucher(FeeVoucherModel voucher);
-  Future<void> submitFeePayment(String voucherId, double amountPaid);
+
+  /// Collects [amountPaid] against a voucher (by id or roll number),
+  /// recording a fee_payments row with [method] when Phase 6b is set
+  /// up; before that SQL runs it falls back to the voucher-only
+  /// update and reports historyRecorded=false.
+  Future<FeePaymentResult> submitFeePayment(
+    String voucherId,
+    double amountPaid, {
+    PaymentMethod method = PaymentMethod.cash,
+  });
   Future<void> deleteFeeVoucher(String voucherId);
 
   /// Inserts any ledger entry (income or expense) despite the legacy name.
@@ -78,7 +89,11 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
   }
 
   @override
-  Future<void> submitFeePayment(String voucherId, double amountPaid) async {
+  Future<FeePaymentResult> submitFeePayment(
+    String voucherId,
+    double amountPaid, {
+    PaymentMethod method = PaymentMethod.cash,
+  }) async {
     if (amountPaid <= 0) {
       throw Exception('Payment amount must be greater than zero.');
     }
@@ -93,7 +108,8 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
 
     // Phase 5 overpayment block: never collect more than the balance
     // still due on this voucher (checked against the live record, so
-    // a stale screen cannot over-collect either).
+    // a stale screen cannot over-collect either). Phase 6b: balance
+    // is payable (total - discount + fine) - paid.
     if (amountPaid > voucher.remainingAmount) {
       throw UserFacingException(
         urduMessage: voucher.remainingAmount <= 0
@@ -109,16 +125,52 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
     }
 
     final newPaid = voucher.paidAmount + amountPaid;
-    final newStatus = newPaid >= voucher.totalAmount
-        ? FeeStatus.paid
-        : (newPaid > 0 ? FeeStatus.partial : FeeStatus.pending);
+    final newStatus = voucherStatusFor(
+      payableAmount: voucher.payableAmount,
+      paidAmount: newPaid,
+    );
     final today = _dateOnly(DateTime.now());
 
-    await _client.from('fee_vouchers').update({
-      'paid_amount': newPaid,
-      'status': newStatus.name,
-      'payment_date': today,
-    }).eq('id', voucher.id);
+    // Phase 6b: record the payment row FIRST. If fee_payments does
+    // not exist yet, fall back to the old voucher-only flow (the UI
+    // shows the Urdu setup notice); any other failure aborts before
+    // anything changes. If the voucher update then fails, the payment
+    // row is removed again best-effort so history never claims money
+    // the voucher does not show.
+    String? paymentRowId;
+    var historyRecorded = true;
+    try {
+      final inserted = await _client
+          .from('fee_payments')
+          .insert({
+            'voucher_id': voucher.id,
+            'amount': amountPaid,
+            'method': method.name,
+          })
+          .select('id')
+          .single();
+      paymentRowId = inserted['id']?.toString();
+    } catch (e) {
+      if (!isPhase6bSetupMissing(e)) rethrow;
+      historyRecorded = false;
+    }
+
+    try {
+      await _client.from('fee_vouchers').update({
+        'paid_amount': newPaid,
+        'status': newStatus.name,
+        'payment_date': today,
+      }).eq('id', voucher.id);
+    } catch (e) {
+      if (paymentRowId != null) {
+        try {
+          await _client.from('fee_payments').delete().eq('id', paymentRowId);
+        } catch (_) {
+          // Best effort only; the original error is what matters.
+        }
+      }
+      rethrow;
+    }
 
     await _client.from('financial_transactions').insert({
       'title': 'Fee Collection - ${voucher.studentName}',
@@ -128,6 +180,11 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
       'date': today,
       'reference_number': 'REC-${_shortSuffix()}',
     });
+
+    return FeePaymentResult(
+      historyRecorded: historyRecorded,
+      voucherId: voucher.id,
+    );
   }
 
   /// Resolves [key] as a voucher uuid, or as a roll number whose latest

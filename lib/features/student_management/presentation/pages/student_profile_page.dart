@@ -26,6 +26,12 @@ import 'package:faiz_ul_kitab/features/student_management/data/datasources/stude
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/datasources/timetable_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/models/timetable_model.dart';
+import 'package:faiz_ul_kitab/core/photos/photo_service.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
+import 'package:faiz_ul_kitab/features/structure_management/data/datasources/structure_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/structure_management/domain/entities/structure.dart';
+import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
 
 class StudentProfilePage extends StatefulWidget {
   final String studentId;
@@ -58,6 +64,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       FinanceRemoteDataSourceImpl();
   final NoticesRemoteDataSource _noticesDataSource =
       NoticesRemoteDataSourceImpl();
+  final StructureRemoteDataSource _structureDataSource =
+      StructureRemoteDataSourceImpl();
+  final PhotoService _photoService = PhotoService();
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -70,6 +79,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   List<TimetableModel> _classSchedule = [];
   FeeVoucherModel? _latestFeeVoucher;
   List<NoticeModel> _relevantNotices = [];
+
+  // Phase 6a structure (null until loaded / when SQL not run yet):
+  // used to show class/section names instead of raw ids.
+  StructureSnapshot? _structure;
+  bool _isUploadingPhoto = false;
 
   @override
   void initState() {
@@ -151,6 +165,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           'Fees', _financeDataSource.getFeeVouchers(), <FeeVoucherModel>[]);
       final notices = await section(
           'Notices', _noticesDataSource.getAllNotices(), <NoticeModel>[]);
+      // Structure is optional (Phase 6a SQL may not have run): load
+      // quietly, never as a profile error.
+      StructureSnapshot? structure;
+      try {
+        structure = await _structureDataSource.loadStructure();
+      } catch (_) {
+        structure = null;
+      }
 
       // Strictly this student's records — never fall back to another
       // student's first record.
@@ -188,6 +210,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           _classSchedule = timetable;
           _latestFeeVoucher = matchedVoucher;
           _relevantNotices = notices;
+          _structure = structure;
           _isLoading = false;
         });
       }
@@ -241,9 +264,15 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(friendlyErrorMessage(e, action: 'update the student')),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: e is StudentDetailsNotSavedException
+              ? Colors.orange.shade800
+              : Colors.red.shade700,
         ),
       );
+      if (e is StudentDetailsNotSavedException) {
+        // The core record did save; reload so the profile shows it.
+        await _loadAllStudentData(forceRefresh: true);
+      }
     }
   }
 
@@ -280,17 +309,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     );
 
     if (confirmed == true) {
-      final updated = StudentModel(
-        id: current.id,
-        rollNumber: current.rollNumber,
-        fullName: current.fullName,
-        fatherName: current.fatherName,
-        gradeOrDepartment: current.gradeOrDepartment,
-        isHifzStudent: current.isHifzStudent,
-        guardianPhone: current.guardianPhone,
-        admissionDate: current.admissionDate,
-        isActive: targetActive,
-      );
+      final updated =
+          StudentModel.fromStudent(current.copyWith(isActive: targetActive));
       await _saveUpdatedStudent(updated);
     }
   }
@@ -309,6 +329,54 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     }
   }
 
+  Future<void> _changePhoto() async {
+    final current = _student;
+    if (current == null || _isUploadingPhoto) return;
+    final picked = await pickProfilePhoto(context);
+    if (picked == null || !mounted) return;
+    setState(() => _isUploadingPhoto = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final path = await _photoService.uploadPhoto(
+        table: 'students',
+        recordId: current.id,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _student = StudentModel.fromStudent(current.copyWith(photoPath: path));
+        _isUploadingPhoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Photo updated / تصویر اپ ڈیٹ ہو گئی'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(friendlyErrorMessage(e, action: 'upload the photo')),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  String _classSectionLabel() {
+    final student = _student!;
+    final className = _structure?.classById(student.classId)?.name;
+    final sectionName = _structure?.sectionById(student.sectionId)?.name;
+    final base = (className != null && className.isNotEmpty)
+        ? className
+        : student.gradeOrDepartment;
+    return sectionName == null || sectionName.isEmpty
+        ? base
+        : '$base • Section $sectionName';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -319,6 +387,42 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       appBar: AppBar(
         title: Text(_student?.fullName ?? 'Student Profile / پروفائل'),
         actions: [
+          if (_student != null)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.badge_rounded),
+              tooltip: 'ID Card, Certificate, Hifz / کارڈ، سند، حفظ',
+              onSelected: (value) {
+                final student = _student!;
+                if (value == 'id_print') {
+                  printStudentIdCard(context, student);
+                } else if (value == 'id_share') {
+                  printStudentIdCard(context, student, share: true);
+                } else if (value == 'certificate') {
+                  showCertificateDialog(context, initialStudent: student);
+                } else if (value == 'hifz') {
+                  context.pushNamed(
+                    RouteNames.hifzStudentProgress,
+                    queryParameters: {
+                      'studentId': student.id,
+                      'roll': student.rollNumber,
+                      'name': student.fullName,
+                    },
+                  );
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'id_print', child: Text('Print ID Card')),
+                PopupMenuItem(
+                    value: 'id_share', child: Text('Share ID Card')),
+                PopupMenuItem(
+                    value: 'certificate',
+                    child: Text('Certificate / سند')),
+                PopupMenuItem(
+                    value: 'hifz',
+                    child: Text('Hifz Progress / حفظ پیش رفت')),
+              ],
+            ),
           if (canEdit && _student != null)
             IconButton(
               icon: const Icon(Icons.edit_rounded),
@@ -419,17 +523,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           children: [
             Row(
               children: [
-                CircleAvatar(
+                PersonAvatar(
+                  name: _student!.fullName,
+                  photoPath: _student!.photoPath,
                   radius: 32,
                   backgroundColor: AppColors.primary.withOpacity(0.12),
-                  child: Text(
-                    _student!.fullName.isNotEmpty ? _student!.fullName[0] : 'S',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                  foregroundColor: AppColors.primary,
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -487,13 +586,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildInfoColumn('Roll Number', _student!.rollNumber),
-                _buildInfoColumn('Department', _student!.gradeOrDepartment),
+                _buildInfoColumn('Class / Department', _classSectionLabel()),
                 _buildInfoColumn(
                   'Admission',
                   '${_student!.admissionDate.day}/${_student!.admissionDate.month}/${_student!.admissionDate.year}',
                 ),
               ],
             ),
+            ..._buildProfileDetailRows(),
             if (canEdit) ...[
               const Divider(height: 24),
               Wrap(
@@ -501,6 +601,18 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 runSpacing: 8,
                 alignment: WrapAlignment.end,
                 children: [
+                  OutlinedButton.icon(
+                    onPressed:
+                        (_isSaving || _isUploadingPhoto) ? null : _changePhoto,
+                    icon: _isUploadingPhoto
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.photo_camera_rounded, size: 18),
+                    label: const Text('Photo / تصویر'),
+                  ),
                   ElevatedButton.icon(
                     onPressed: _isSaving ? null : _showEditStudentDialog,
                     icon: const Icon(Icons.edit_rounded, size: 18),
@@ -535,6 +647,60 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         ),
       ),
     );
+  }
+
+  /// Phase 6a profile details; only values that are actually set are
+  /// shown, so pre-Phase-6 profiles look exactly as before.
+  List<Widget> _buildProfileDetailRows() {
+    final student = _student!;
+    final rows = <(String, String)>[
+      if (student.dateOfBirth != null)
+        (
+          'Date of Birth / تاریخ پیدائش',
+          '${student.dateOfBirth!.day}/${student.dateOfBirth!.month}/${student.dateOfBirth!.year}'
+        ),
+      if ((student.gender?.trim().isNotEmpty ?? false))
+        ('Gender / جنس', student.gender!.trim()),
+      if ((student.guardianRelation?.trim().isNotEmpty ?? false))
+        (
+          'Guardian Relation / سرپرست کا رشتہ',
+          student.guardianRelation!.trim()
+        ),
+      if ((student.guardianPhone2?.trim().isNotEmpty ?? false))
+        ('Guardian Phone 2 / دوسرا نمبر', student.guardianPhone2!.trim()),
+      if ((student.address?.trim().isNotEmpty ?? false))
+        ('Address / پتہ', student.address!.trim()),
+      if ((student.previousSchool?.trim().isNotEmpty ?? false))
+        ('Previous School / سابقہ مدرسہ', student.previousSchool!.trim()),
+      if ((student.bFormNumber?.trim().isNotEmpty ?? false))
+        ('B-Form Number / ب فارم نمبر', student.bFormNumber!.trim()),
+    ];
+    if (rows.isEmpty) return const [];
+    return [
+      const Divider(height: 24),
+      ...rows.map(
+        (row) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: Text(row.$1,
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(row.$2,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildInfoColumn(String label, String value) {
@@ -1119,19 +1285,48 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
   late final TextEditingController _rollCtrl;
   late final TextEditingController _deptCtrl;
   late final TextEditingController _phoneCtrl;
+  // Phase 6a optional profile fields.
+  late final TextEditingController _guardianRelationCtrl;
+  late final TextEditingController _phone2Ctrl;
+  late final TextEditingController _addressCtrl;
+  late final TextEditingController _previousSchoolCtrl;
+  late final TextEditingController _bFormCtrl;
   late bool _isHifz;
   late bool _isActive;
+  DateTime? _dateOfBirth;
+  String? _gender;
+
+  /// Null until the picker reports (see admission form).
+  bool? _classesAvailable;
+  ClassSectionSelection? _classSelection;
 
   @override
   void initState() {
     super.initState();
-    _nameCtrl = TextEditingController(text: widget.student.fullName);
-    _fatherCtrl = TextEditingController(text: widget.student.fatherName);
-    _rollCtrl = TextEditingController(text: widget.student.rollNumber);
-    _deptCtrl = TextEditingController(text: widget.student.gradeOrDepartment);
-    _phoneCtrl = TextEditingController(text: widget.student.guardianPhone);
-    _isHifz = widget.student.isHifzStudent;
-    _isActive = widget.student.isActive;
+    final student = widget.student;
+    _nameCtrl = TextEditingController(text: student.fullName);
+    _fatherCtrl = TextEditingController(text: student.fatherName);
+    _rollCtrl = TextEditingController(text: student.rollNumber);
+    _deptCtrl = TextEditingController(text: student.gradeOrDepartment);
+    _phoneCtrl = TextEditingController(text: student.guardianPhone);
+    _guardianRelationCtrl =
+        TextEditingController(text: student.guardianRelation ?? '');
+    _phone2Ctrl = TextEditingController(text: student.guardianPhone2 ?? '');
+    _addressCtrl = TextEditingController(text: student.address ?? '');
+    _previousSchoolCtrl =
+        TextEditingController(text: student.previousSchool ?? '');
+    _bFormCtrl = TextEditingController(text: student.bFormNumber ?? '');
+    _isHifz = student.isHifzStudent;
+    _isActive = student.isActive;
+    _dateOfBirth = student.dateOfBirth;
+    _gender = student.gender;
+    if (student.classId != null) {
+      _classSelection = ClassSectionSelection(
+        classId: student.classId,
+        sectionId: student.sectionId,
+        className: student.gradeOrDepartment,
+      );
+    }
   }
 
   @override
@@ -1141,7 +1336,60 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
     _rollCtrl.dispose();
     _deptCtrl.dispose();
     _phoneCtrl.dispose();
+    _guardianRelationCtrl.dispose();
+    _phone2Ctrl.dispose();
+    _addressCtrl.dispose();
+    _previousSchoolCtrl.dispose();
+    _bFormCtrl.dispose();
     super.dispose();
+  }
+
+  String? _optionalText(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final className = _classSelection?.className?.trim() ?? '';
+    final dept = className.isNotEmpty ? className : _deptCtrl.text.trim();
+    if (dept.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please select a class or enter the department. / '
+            'براہ کرم کلاس منتخب کریں یا شعبہ درج کریں۔',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+    final resolvedHifz =
+        _isHifz || dept.toLowerCase().contains('hifz') || dept.contains('حفظ');
+    Navigator.of(context).pop(
+      StudentModel(
+        id: widget.student.id,
+        rollNumber: _rollCtrl.text.trim(),
+        fullName: _nameCtrl.text.trim(),
+        fatherName: _fatherCtrl.text.trim(),
+        gradeOrDepartment: dept,
+        isHifzStudent: resolvedHifz,
+        guardianPhone: _phoneCtrl.text.trim(),
+        admissionDate: widget.student.admissionDate,
+        isActive: _isActive,
+        classId: _classSelection?.classId,
+        sectionId: _classSelection?.sectionId,
+        dateOfBirth: _dateOfBirth,
+        gender: _gender,
+        address: _optionalText(_addressCtrl),
+        guardianRelation: _optionalText(_guardianRelationCtrl),
+        guardianPhone2: _optionalText(_phone2Ctrl),
+        previousSchool: _optionalText(_previousSchoolCtrl),
+        bFormNumber: _optionalText(_bFormCtrl),
+        photoPath: widget.student.photoPath,
+      ),
+    );
   }
 
   @override
@@ -1177,22 +1425,53 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
                       requiredFieldValidator(v, label: 'Roll Number'),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _deptCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Department / Grade'),
-                  onChanged: (val) {
-                    final lower = val.trim().toLowerCase();
-                    if ((lower.contains('hifz') || val.contains('حفظ')) &&
-                        !_isHifz) {
-                      setState(() {
-                        _isHifz = true;
-                      });
+                // Phase 6a class/section pickers; free-text department
+                // remains the fallback when structure is not set up.
+                ClassSectionPicker(
+                  initialClassId: widget.student.classId,
+                  initialSectionId: widget.student.sectionId,
+                  showSetupNote: true,
+                  onAvailabilityChanged: (available) {
+                    if (mounted && _classesAvailable != available) {
+                      setState(() => _classesAvailable = available);
                     }
                   },
-                  validator: (v) =>
-                      requiredFieldValidator(v, label: 'Department'),
+                  onChanged: (selection) {
+                    setState(() {
+                      _classSelection = selection;
+                      final className = selection?.className ?? '';
+                      if (className.toLowerCase().contains('hifz') ||
+                          className.contains('حفظ')) {
+                        _isHifz = true;
+                      }
+                    });
+                  },
                 ),
+                if (_classesAvailable == false ||
+                    (_classesAvailable == true &&
+                        _classSelection?.classId == null)) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _deptCtrl,
+                    decoration: InputDecoration(
+                      labelText: _classesAvailable == true
+                          ? 'Department (optional if class selected)'
+                          : 'Department / Grade',
+                    ),
+                    onChanged: (val) {
+                      final lower = val.trim().toLowerCase();
+                      if ((lower.contains('hifz') || val.contains('حفظ')) &&
+                          !_isHifz) {
+                        setState(() {
+                          _isHifz = true;
+                        });
+                      }
+                    },
+                    validator: _classesAvailable == true
+                        ? null
+                        : (v) => requiredFieldValidator(v, label: 'Department'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _phoneCtrl,
@@ -1224,6 +1503,95 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
                     });
                   },
                 ),
+                const Divider(height: 24),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'More Details (optional) / مزید تفصیلات',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  value: _gender,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Gender / جنس',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Not set / مقرر نہیں'),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'Male',
+                      child: Text('Male / لڑکا'),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'Female',
+                      child: Text('Female / لڑکی'),
+                    ),
+                  ],
+                  onChanged: (value) => setState(() => _gender = value),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.cake_rounded),
+                    label: Text(
+                      _dateOfBirth == null
+                          ? 'Date of Birth / تاریخ پیدائش'
+                          : '${_dateOfBirth!.day}/${_dateOfBirth!.month}/${_dateOfBirth!.year}',
+                    ),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _dateOfBirth ??
+                            DateTime.now()
+                                .subtract(const Duration(days: 365 * 8)),
+                        firstDate: DateTime(1990),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) {
+                        setState(() => _dateOfBirth = picked);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _guardianRelationCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Guardian Relation / سرپرست کا رشتہ'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phone2Ctrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                      labelText: 'Guardian Phone 2 / دوسرا نمبر'),
+                  validator: (v) => pakistaniPhoneValidator(v, required: false),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _addressCtrl,
+                  decoration: const InputDecoration(labelText: 'Address / پتہ'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _previousSchoolCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Previous School / سابقہ مدرسہ'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _bFormCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'B-Form Number / ب فارم نمبر'),
+                ),
               ],
             ),
           ),
@@ -1237,27 +1605,7 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
         ElevatedButton.icon(
           icon: const Icon(Icons.save_rounded),
           label: const Text('Save Changes'),
-          onPressed: () {
-            if (_formKey.currentState?.validate() ?? false) {
-              final dept = _deptCtrl.text.trim();
-              final resolvedHifz = _isHifz ||
-                  dept.toLowerCase().contains('hifz') ||
-                  dept.contains('حفظ');
-              Navigator.of(context).pop(
-                StudentModel(
-                  id: widget.student.id,
-                  rollNumber: _rollCtrl.text.trim(),
-                  fullName: _nameCtrl.text.trim(),
-                  fatherName: _fatherCtrl.text.trim(),
-                  gradeOrDepartment: dept,
-                  isHifzStudent: resolvedHifz,
-                  guardianPhone: _phoneCtrl.text.trim(),
-                  admissionDate: widget.student.admissionDate,
-                  isActive: _isActive,
-                ),
-              );
-            }
-          },
+          onPressed: _save,
         ),
       ],
     );

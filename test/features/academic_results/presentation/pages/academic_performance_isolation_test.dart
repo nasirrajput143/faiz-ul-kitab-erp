@@ -112,6 +112,13 @@ class FakeHifzDataSource implements HifzRemoteDataSource {
 
   @override
   Future<void> deleteHifzRecord(String recordId) async {}
+
+  @override
+  Future<void> markHifzCompleted({
+    required String studentId,
+    required DateTime completedAt,
+    required String sanadNumber,
+  }) async {}
 }
 
 class FakeStudentDataSource implements StudentRemoteDataSource {

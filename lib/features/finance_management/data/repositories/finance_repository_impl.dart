@@ -5,6 +5,7 @@ import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_vouche
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/repositories/finance_repository.dart';
 
 /// Phase 2: when a remote datasource is present it is the only source of
@@ -33,6 +34,11 @@ class FinanceRepositoryImpl implements FinanceRepository {
         status: voucher.status,
         dueDate: voucher.dueDate,
         paymentDate: voucher.paymentDate,
+        discountAmount: voucher.discountAmount,
+        discountReason: voucher.discountReason,
+        lateFineAmount: voucher.lateFineAmount,
+        lateFineReason: voucher.lateFineReason,
+        classId: voucher.classId,
       );
 
   FinancialTransactionModel _transactionToModel(
@@ -74,12 +80,17 @@ class FinanceRepositoryImpl implements FinanceRepository {
   }
 
   @override
-  Future<void> submitFeePayment(String voucherId, double amountPaid) async {
+  Future<FeePaymentResult> submitFeePayment(
+    String voucherId,
+    double amountPaid, {
+    PaymentMethod method = PaymentMethod.cash,
+  }) async {
     if (remoteDataSource != null) {
-      await remoteDataSource!.submitFeePayment(voucherId, amountPaid);
-      return;
+      return remoteDataSource!
+          .submitFeePayment(voucherId, amountPaid, method: method);
     }
-    await localDataSource.submitFeePayment(voucherId, amountPaid);
+    return localDataSource.submitFeePayment(voucherId, amountPaid,
+        method: method);
   }
 
   @override

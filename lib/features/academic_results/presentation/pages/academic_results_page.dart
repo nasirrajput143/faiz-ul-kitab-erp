@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/export/report_card_pdf.dart';
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
+import 'package:faiz_ul_kitab/features/exams/presentation/widgets/published_exam_results_section.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
@@ -238,7 +240,7 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
                       '${overallPercentage.toStringAsFixed(1)}%', Colors.white),
                   Container(width: 1, height: 40, color: Colors.white24),
                   _buildSummaryItem('Overall Grade',
-                      overallPercentage >= 80 ? 'A+' : 'A', AppColors.accent),
+                      gradeForPercentage(overallPercentage), AppColors.accent),
                 ],
               ),
             ),
@@ -401,6 +403,8 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
               );
             },
           ),
+          // Phase 6c: published exams (new system) below legacy rows.
+          PublishedExamResultsSection(rollNumber: _displayRoll),
         ],
       ),
     );
@@ -424,12 +428,11 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
             const Icon(Icons.assignment_turned_in_rounded,
                 size: 64, color: AppColors.accent),
             const SizedBox(height: 16),
@@ -458,8 +461,9 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Refresh'),
             ),
-          ],
-        ),
+            if (!_identityUnresolved && _displayRoll.isNotEmpty)
+              PublishedExamResultsSection(rollNumber: _displayRoll),
+        ],
       ),
     );
   }

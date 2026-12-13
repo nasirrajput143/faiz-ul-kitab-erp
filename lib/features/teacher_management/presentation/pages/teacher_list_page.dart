@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/network/network_info.dart';
 import 'package:faiz_ul_kitab/core/export/csv_export.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_local_datasource.dart';
@@ -110,6 +111,22 @@ class _TeacherListViewState extends State<TeacherListView> {
                           : 'Faculty & Staff Management / اساتذہ و عملہ',
         ),
         actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.badge_rounded),
+            tooltip: 'Teacher ID Cards / شناختی کارڈ',
+            onSelected: (value) =>
+                printAllTeacherIdCards(context, share: value == 'share'),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'print',
+                child: Text('Print Teacher ID Cards'),
+              ),
+              PopupMenuItem(
+                value: 'share',
+                child: Text('Share Teacher ID Cards'),
+              ),
+            ],
+          ),
           CsvExportButton(
             tooltip: 'Export teachers (CSV)',
             onPressed: () {

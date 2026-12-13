@@ -47,6 +47,12 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
   final _departmentController = TextEditingController();
   final _phoneController = TextEditingController();
   final _qualificationController = TextEditingController();
+  // Phase 6a optional profile fields.
+  final _cnicController = TextEditingController();
+  final _salaryController = TextEditingController();
+  final _bankNameController = TextEditingController();
+  final _bankAccountController = TextEditingController();
+  final _addressController = TextEditingController();
 
   @override
   void dispose() {
@@ -56,7 +62,17 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
     _departmentController.dispose();
     _phoneController.dispose();
     _qualificationController.dispose();
+    _cnicController.dispose();
+    _salaryController.dispose();
+    _bankNameController.dispose();
+    _bankAccountController.dispose();
+    _addressController.dispose();
     super.dispose();
+  }
+
+  String? _optionalText(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
   }
 
   void _submit() {
@@ -71,6 +87,12 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
         qualification: _qualificationController.text.trim(),
         joiningDate: DateTime.now(),
         status: 'Active',
+        cnic: _optionalText(_cnicController),
+        salaryBasic:
+            double.tryParse(_salaryController.text.trim().replaceAll(',', '')),
+        bankName: _optionalText(_bankNameController),
+        bankAccount: _optionalText(_bankAccountController),
+        address: _optionalText(_addressController),
       );
 
       context.read<TeacherBloc>().add(AddTeacherEvent(teacher));
@@ -164,6 +186,48 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   labelText: 'Qualification',
                   validator: (val) =>
                       requiredFieldValidator(val, label: 'Qualification'),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'More Details (optional) / مزید تفصیلات',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _cnicController,
+                  hintText: 'CNIC (e.g. 35202-1234567-1)',
+                  labelText: 'CNIC / شناختی کارڈ نمبر',
+                  keyboardType: TextInputType.number,
+                  validator: (val) => cnicValidator(val),
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _salaryController,
+                  hintText: 'Basic monthly salary (PKR)',
+                  labelText: 'Basic Salary / بنیادی تنخواہ',
+                  keyboardType: TextInputType.number,
+                  validator: (val) =>
+                      optionalAmountValidator(val, label: 'salary'),
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _bankNameController,
+                  hintText: 'Bank name (optional)',
+                  labelText: 'Bank Name / بینک کا نام',
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _bankAccountController,
+                  hintText: 'Bank account / IBAN (optional)',
+                  labelText: 'Bank Account / بینک اکاؤنٹ',
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _addressController,
+                  hintText: 'Home address (optional)',
+                  labelText: 'Address / پتہ',
                 ),
                 const SizedBox(height: 28),
                 BlocBuilder<TeacherBloc, TeacherState>(

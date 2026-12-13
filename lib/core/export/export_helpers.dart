@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/donation_receipt_pdf.dart';
 import 'package:faiz_ul_kitab/core/export/fee_receipt_pdf.dart';
+import 'package:faiz_ul_kitab/core/export/payslip_pdf.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
+import 'package:faiz_ul_kitab/features/payroll_management/domain/entities/payroll.dart';
 import 'package:faiz_ul_kitab/core/export/pdf_common.dart';
 import 'package:faiz_ul_kitab/core/export/report_card_pdf.dart';
 import 'package:faiz_ul_kitab/features/academic_results/data/models/exam_result_model.dart';
@@ -79,15 +83,68 @@ Future<void> shareFeeReceipt(BuildContext context, FeeVoucher voucher) async {
   }
 }
 
+/// Builds the payslip for [payslip] and opens the print dialog.
+Future<void> printPayslip(
+    BuildContext context, Payslip payslip, String month) async {
+  try {
+    final institution = await loadInstitutionSettingsForExport();
+    final bytes = await buildPayslipPdf(payslip, month, institution);
+    await printPdf(bytes, 'Payslip $month ${payslip.teacherName}');
+  } catch (e) {
+    if (context.mounted) _showExportError(context, e);
+  }
+}
+
+/// Builds the payslip for [payslip] and opens the share sheet.
+Future<void> sharePayslip(
+    BuildContext context, Payslip payslip, String month) async {
+  try {
+    final institution = await loadInstitutionSettingsForExport();
+    final bytes = await buildPayslipPdf(payslip, month, institution);
+    await sharePdf(bytes,
+        'payslip_${sanitizePdfText(payslip.employeeId, fallback: 'teacher')}.pdf');
+  } catch (e) {
+    if (context.mounted) _showExportError(context, e);
+  }
+}
+
+/// Builds the donation receipt and opens the print dialog.
+Future<void> printDonationReceipt(
+    BuildContext context, Donation donation) async {
+  try {
+    final institution = await loadInstitutionSettingsForExport();
+    final bytes = await buildDonationReceiptPdf(donation, institution);
+    await printPdf(
+        bytes, 'Donation Receipt ${shortReceiptNumber(donation.id)}');
+  } catch (e) {
+    if (context.mounted) _showExportError(context, e);
+  }
+}
+
+/// Builds the donation receipt and opens the share sheet.
+Future<void> shareDonationReceipt(
+    BuildContext context, Donation donation) async {
+  try {
+    final institution = await loadInstitutionSettingsForExport();
+    final bytes = await buildDonationReceiptPdf(donation, institution);
+    await sharePdf(
+        bytes, 'donation_receipt_${shortReceiptNumber(donation.id)}.pdf');
+  } catch (e) {
+    if (context.mounted) _showExportError(context, e);
+  }
+}
+
 /// Builds the report card for [student]/[results] and opens print.
 Future<void> printReportCard(
   BuildContext context,
   ReportCardStudent student,
-  List<ExamResultModel> results,
-) async {
+  List<ExamResultModel> results, {
+  ReportCardExamInfo? examInfo,
+}) async {
   try {
     final institution = await loadInstitutionSettingsForExport();
-    final bytes = await buildReportCardPdf(student, results, institution);
+    final bytes = await buildReportCardPdf(student, results, institution,
+        examInfo: examInfo);
     await printPdf(bytes, 'Report Card ${student.rollNumber}');
   } catch (e) {
     if (context.mounted) _showExportError(context, e);
@@ -98,11 +155,13 @@ Future<void> printReportCard(
 Future<void> shareReportCard(
   BuildContext context,
   ReportCardStudent student,
-  List<ExamResultModel> results,
-) async {
+  List<ExamResultModel> results, {
+  ReportCardExamInfo? examInfo,
+}) async {
   try {
     final institution = await loadInstitutionSettingsForExport();
-    final bytes = await buildReportCardPdf(student, results, institution);
+    final bytes = await buildReportCardPdf(student, results, institution,
+        examInfo: examInfo);
     await sharePdf(bytes,
         'report_card_${sanitizePdfText(student.rollNumber, fallback: 'student')}.pdf');
   } catch (e) {

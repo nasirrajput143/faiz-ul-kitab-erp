@@ -1,3 +1,4 @@
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 
 class ExamResultModel {
@@ -15,6 +16,11 @@ class ExamResultModel {
   final String teacherRemarks;
   final DateTime examDate;
 
+  /// Phase 6c: absent in this subject (new exam_marks rows mapped to
+  /// this shape for report cards). Legacy exam_results rows have no
+  /// absent flag and read as false.
+  final bool isAbsent;
+
   const ExamResultModel({
     required this.id,
     required this.studentId,
@@ -29,6 +35,7 @@ class ExamResultModel {
     required this.grade,
     required this.teacherRemarks,
     required this.examDate,
+    this.isAbsent = false,
   });
 
   factory ExamResultModel.fromJson(Map<String, dynamic> json) {
@@ -47,11 +54,12 @@ class ExamResultModel {
       totalMarks: total,
       obtainedMarks: obtained,
       percentage: (json['percentage'] as num?)?.toDouble() ?? calculatedPercent,
-      grade: json['grade']?.toString() ?? _calculateGrade(calculatedPercent),
+      grade: gradeForPercentage(calculatedPercent),
       teacherRemarks: json['teacher_remarks']?.toString() ?? '',
       examDate: json['exam_date'] != null
           ? DateTime.tryParse(json['exam_date'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      isAbsent: json['is_absent'] as bool? ?? false,
     );
   }
 
@@ -73,14 +81,11 @@ class ExamResultModel {
     };
   }
 
-  static String _calculateGrade(double percentage) {
-    if (percentage >= 90) return 'A+';
-    if (percentage >= 80) return 'A';
-    if (percentage >= 70) return 'B';
-    if (percentage >= 60) return 'C';
-    if (percentage >= 50) return 'D';
-    return 'F';
-  }
+  /// The one grading scale (Phase 6c). Kept as a named entry point so
+  /// legacy callers/tests share exactly the app-wide computation.
+  static String calculateGrade(double percentage,
+          [GradingScale? scale]) =>
+      gradeForPercentage(percentage, scale);
 
   /// Payload for inserting into Supabase. The UI generates text ids like
   /// 'res-<timestamp>'; those are omitted so Postgres generates a uuid.

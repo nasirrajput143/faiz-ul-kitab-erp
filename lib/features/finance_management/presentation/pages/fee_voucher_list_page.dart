@@ -20,6 +20,10 @@ import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_vo
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_bloc.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_event.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_state.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_depth_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/finance_math.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/payment_history_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/widgets/finance_depth_widgets.dart';
 
 class FeeVoucherListPage extends StatelessWidget {
   const FeeVoucherListPage({super.key});
@@ -242,6 +246,103 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
         ),
       );
     }
+  }
+
+  /// Phase 6b: manual discount on one voucher (reason required).
+  Future<void> _showDiscountDialog(
+      BuildContext context, FeeVoucher voucher) async {
+    final bloc = context.read<FinanceBloc>();
+    final formKey = GlobalKey<FormState>();
+    final amountController =
+        TextEditingController(text: amountText(voucher.discountAmount));
+    final reasonController =
+        TextEditingController(text: voucher.discountReason ?? '');
+    final maxDiscount = maxManualDiscount(voucher);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Manual Discount / دستی رعایت'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${voucher.studentName} (${voucher.rollNumber}) — '
+                '${voucher.month}\n'
+                'Total ${formatPkr(voucher.totalAmount)}'
+                '${voucher.hasLateFine ? ' + fine ${formatPkr(voucher.lateFineAmount)}' : ''}'
+                ', paid ${formatPkr(voucher.paidAmount)}. '
+                'Max discount ${formatPkr(maxDiscount)}.',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              TextFormField(
+                controller: amountController,
+                decoration: const InputDecoration(
+                    labelText: 'Discount amount (PKR) / رعایت کی رقم'),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  final parsed = parseAmount(value ?? '');
+                  if (parsed == null || parsed < 0) {
+                    return 'Enter a valid amount / درست رقم درج کریں';
+                  }
+                  if (parsed > maxDiscount) {
+                    return 'Max discount is ${formatPkr(maxDiscount)}';
+                  }
+                  return null;
+                },
+              ),
+              TextFormField(
+                controller: reasonController,
+                decoration: const InputDecoration(labelText: 'Reason / وجہ'),
+                validator: (value) =>
+                    requiredFieldValidator(value, label: 'Reason'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.of(dialogContext).pop(true);
+            },
+            child: const Text('Save / محفوظ کریں'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await FinanceDepthRemoteDataSource().applyManualDiscount(
+        voucher: voucher,
+        discountAmount: parseAmount(amountController.text) ?? 0,
+        reason: reasonController.text,
+      );
+      if (!context.mounted) return;
+      showSuccessSnackBar(context, 'Discount saved. / رعایت محفوظ ہو گئی۔');
+      bloc.add(LoadFinanceOverview());
+    } catch (e) {
+      if (context.mounted) {
+        showErrorSnackBar(context, e, action: 'save discount');
+      }
+    }
+  }
+
+  void _openPaymentHistory(BuildContext context, FeeVoucher voucher) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentHistoryPage(
+          voucherId: voucher.id,
+          titleSuffix: '${voucher.studentName} ${voucher.month}',
+        ),
+      ),
+    );
   }
 
   @override
@@ -520,14 +621,11 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                                                     color: Colors.grey.shade600,
                                                     fontSize: 11)),
                                             Text(
-                                              formatPkr(
-                                                  v.totalAmount - v.paidAmount),
+                                              formatPkr(v.remainingAmount),
                                               style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 14,
-                                                color: (v.totalAmount -
-                                                            v.paidAmount) >
-                                                        0
+                                                color: v.remainingAmount > 0
                                                     ? Colors.red.shade800
                                                     : Colors.grey.shade700,
                                               ),
@@ -553,6 +651,47 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                                         ),
                                       ],
                                     ),
+                                    if (v.hasDiscount || v.hasLateFine)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          [
+                                            if (v.hasDiscount)
+                                              'Discount: -${formatPkr(v.discountAmount)}'
+                                                  '${v.discountReason == null || v.discountReason!.isEmpty ? '' : ' (${v.discountReason})'}',
+                                            if (v.hasLateFine)
+                                              'Late fine: +${formatPkr(v.lateFineAmount)}',
+                                            'Payable: ${formatPkr(v.payableAmount)}',
+                                          ].join(' • '),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    if (canManage)
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          TextButton.icon(
+                                            icon: const Icon(
+                                                Icons.history_rounded,
+                                                size: 18),
+                                            label: const Text('Payments'),
+                                            onPressed: () =>
+                                                _openPaymentHistory(context, v),
+                                          ),
+                                          TextButton.icon(
+                                            icon: const Icon(
+                                                Icons.percent_rounded,
+                                                size: 18),
+                                            label: const Text('Discount'),
+                                            onPressed: () =>
+                                                _showDiscountDialog(context, v),
+                                          ),
+                                        ],
+                                      ),
                                   ],
                                 ),
                               ),

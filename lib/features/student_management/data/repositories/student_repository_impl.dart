@@ -20,17 +20,7 @@ class StudentRepositoryImpl implements StudentRepository {
     this.networkInfo,
   });
 
-  StudentModel _toModel(Student student) => StudentModel(
-        id: student.id,
-        rollNumber: student.rollNumber,
-        fullName: student.fullName,
-        fatherName: student.fatherName,
-        gradeOrDepartment: student.gradeOrDepartment,
-        isHifzStudent: student.isHifzStudent,
-        guardianPhone: student.guardianPhone,
-        admissionDate: student.admissionDate,
-        isActive: student.isActive,
-      );
+  StudentModel _toModel(Student student) => StudentModel.fromStudent(student);
 
   @override
   Future<List<Student>> getStudents() async {

@@ -33,6 +33,10 @@ class HifzBloc extends Bloc<HifzEvent, HifzState> {
     } on HifzRemarksNotSavedException catch (e) {
       // Record saved; only remarks were dropped (Phase 3 SQL pending).
       emit(HifzSaveSuccess(e.message));
+    } on HifzStructuredNotSavedException catch (e) {
+      // Record saved; only structured details were dropped
+      // (Phase 6c SQL pending).
+      emit(HifzSaveSuccess(e.message));
     } catch (e) {
       emit(HifzError('Failed to save Hifz record: ${e.toString()}'));
     }

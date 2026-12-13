@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/export/report_card_pdf.dart';
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
@@ -191,13 +192,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
     }
     final hasResults = _results.isNotEmpty && totalMax > 0;
     final overallPercentage = hasResults ? (totalObt / totalMax) * 100 : 0.0;
-    final overallGrade = !hasResults
-        ? 'N/A'
-        : (overallPercentage >= 90
-            ? 'A+'
-            : (overallPercentage >= 80
-                ? 'A'
-                : (overallPercentage >= 70 ? 'B' : 'C')));
+    final overallGrade =
+        !hasResults ? 'N/A' : gradeForPercentage(overallPercentage);
 
     return Scaffold(
       appBar: AppBar(

@@ -142,3 +142,201 @@ role, and `anon` (not logged in) gets nothing.
 The Phase 1 and Phase 3 files now include the same grants, so a fresh
 setup works in one pass — running this file afterwards is harmless
 (idempotent) and repairs databases set up before the grants were added.
+
+## Phase 5 — trust foundation (one SQL file)
+
+Run **`phase5_trust_foundation.sql`** in the SQL Editor, after
+`fix_table_grants.sql`. It adds unique roll numbers / employee IDs
+(fix any duplicates it reports, then re-run), notice targeting in
+RLS, and teacher ownership (`created_by`) on academic records.
+Idempotent; the app works the same before and after.
+
+## Phase 6a — structure + profiles & photos (one SQL file)
+
+Run **`phase6a_structure.sql`** in the SQL Editor, after
+`phase5_trust_foundation.sql`. Full run order for a fresh database:
+
+1. `phase1_missing_tables.sql`
+2. `phase1_rls_policies.sql`
+3. `phase3_parent_links.sql`
+4. `fix_table_grants.sql`
+5. `phase5_trust_foundation.sql`
+6. `phase6a_structure.sql`
+
+What it does:
+
+1. Creates **academic_years, classes, sections, subjects,
+   subject_assignments** and links students via
+   `students.class_id` / `students.section_id`. Admin/principal
+   manage structure; teacher/accountant read; parent/student read
+   class/section/subject names (their timetable needs it).
+2. **Backfills** one class per distinct existing
+   `students.grade_or_department` value and links each student to
+   the matching class; seeds a current academic year (name from
+   `institution_settings.academic_year` when set). The old grade
+   text column is kept and the app syncs it to the class name, so
+   existing screens/reports keep working.
+3. Adds richer profile columns — students: `date_of_birth`,
+   `gender`, `address`, `guardian_relation`, `guardian_phone2`,
+   `previous_school`, `b_form_number`, `photo_path`; teachers:
+   `cnic`, `salary_basic`, `bank_name`, `bank_account`, `address`,
+   `photo_path`. All optional.
+4. Creates the **private** Storage bucket **`photos`** (student/
+   teacher profile pictures, shown via signed URLs; admin/principal/
+   teacher may upload). If the bucket insert fails on your project,
+   create it by hand — Dashboard → Storage → New bucket → name
+   `photos`, Public **OFF** — then re-run this file so the policies
+   apply.
+5. Ends with read-only verification queries (structure tables,
+   current year, backfilled classes with linked-student counts,
+   unlinked students, new columns, bucket + policies) — share the
+   results for confirmation.
+
+In the app (v1.1.0):
+
+- **Classes & Subjects / کلاسز و مضامین** (drawer + Settings):
+  classes, sections with class teacher + capacity, subjects,
+  subject assignments, academic years (set current), and bulk
+  **promotion** (source → target class/section/year; roll kept
+  where free in the target, otherwise next free roll, with counts).
+- Student admission/edit: class + section pickers, grade text kept
+  synced to the class name; student list and attendance roster can
+  filter by class/section.
+- Richer student/teacher forms and profiles; profile **photos**
+  from camera/gallery (shrunk before upload), initials fallback.
+- **Before the SQL is run:** everything degrades gracefully — the
+  Classes screen shows an Urdu setup message naming this file, the
+  student form falls back to the free-text grade field, extra
+  profile details save only once the columns exist (the core record
+  still saves, with a notice), and photo upload explains the setup
+  step. Nothing existing breaks.
+
+## Phase 6b — finance depth + payroll + donations (one SQL file)
+
+Run **`phase6b_finance.sql`** in the SQL Editor, after
+`phase6a_structure.sql`. Full run order for a fresh database:
+
+1. `phase1_missing_tables.sql`
+2. `phase1_rls_policies.sql`
+3. `phase3_parent_links.sql`
+4. `fix_table_grants.sql`
+5. `phase5_trust_foundation.sql`
+6. `phase6a_structure.sql`
+7. `phase6b_finance.sql`
+
+What it does:
+
+1. **Fee structures** per class (monthly amount + optional tuition /
+   admission / exam / other heads; one active structure per class +
+   academic year), **student concessions** (sibling / scholarship /
+   staff / other, percent or fixed), and a **fee_payments** ledger —
+   every collection records amount + method (cash/bank/online) +
+   receiver, and an admin can reverse a payment with a reason
+   (never deleted; the voucher balance is recomputed).
+2. `fee_vouchers` gains `discount_amount`, `discount_reason`,
+   `late_fine_amount`, `late_fine_reason`, `class_id`.
+   Payable = total − discount + fine; balance = payable − paid.
+   `institution_settings` gains late-fine settings
+   (`late_fine_enabled` default **off**, amount, grace days) —
+   nothing is fined until an admin enables it and applies a fine
+   per voucher on the Dues screen.
+3. **Payroll**: salary profiles (basic + allowance/deduction rows),
+   monthly runs (draft → finalized → paid, one per month), payslips
+   (bonus, opt-in absent deduction = basic/30 × absent days,
+   advance recovery), and salary advances recovered **oldest-first**
+   when a run is finalized. Access: admin/principal manage,
+   accountant **read-only**, teacher/parent/student none.
+4. **Donations**: funds (zakat / sadaqah / general / building /
+   other — four defaults seeded) and donations with receipt PDFs.
+   Donations are **not** `financial_transactions`: fund balances
+   are reported separately and never inflate fee income or net
+   balance. Paid payslips likewise appear as a derived payroll
+   expense line in Finance overview / reports — do not also enter
+   salary as a ledger expense, or it will double-count.
+
+In the app:
+
+- **Fee Structures** (drawer / Finance): structures CRUD, **Bulk
+  Generate** monthly vouchers (month + class or all, preview with
+  created/duplicate/no-amount counts, concessions applied,
+  duplicates skipped per student+month), and late-fine settings.
+  Without a structure, a manual amount is used.
+- **Concessions**, **Dues & Defaulters** (ageing buckets
+  current / 1–30 / 31–60 / 60+ days, per-student totals, WhatsApp
+  reminders, apply/waive fine), **Payment History** (search,
+  admin reversal), manual discount on any voucher.
+- **Donations**: fund balances, add donation (donor optional =
+  anonymous), receipt print/share.
+- **Payroll**: salary profiles (basic prefilled from the teacher
+  record), generate/regenerate draft, adjust payslips, finalize,
+  mark paid, payslip PDFs, advances.
+- **Before the SQL is run:** existing finance keeps working —
+  vouchers, collection (voucher-only update with an Urdu notice
+  that payment history was not saved), receipts, CSV, WhatsApp,
+  and manual-amount bulk generation. Each new screen shows an
+  Urdu setup message naming this file. If Phase 6a has not run,
+  fee structures key off grade text instead of classes.
+
+## Phase 6c — exams depth + Hifz depth (one SQL file)
+
+Run **`phase6c_exams_hifz.sql`** in the SQL Editor, after
+`phase6b_finance.sql`. Full run order for a fresh database:
+
+1. `phase1_missing_tables.sql`
+2. `phase1_rls_policies.sql`
+3. `phase3_parent_links.sql`
+4. `fix_table_grants.sql`
+5. `phase5_trust_foundation.sql`
+6. `phase6a_structure.sql`
+7. `phase6b_finance.sql`
+8. `phase6c_exams_hifz.sql`
+
+What it does:
+
+1. **Real exams**: `exams` (name/term/year/dates, `is_published`),
+   `exam_subjects` (per class, total + pass marks) and `exam_marks`
+   (per student per subject, absent flag, remarks; re-saving a
+   marks grid updates in place). Admin/principal manage and
+   publish; teacher enters marks; accountant reads; **parent/
+   student see only their linked child's marks in published
+   exams** (database-enforced). The old flat `exam_results` rows
+   keep working exactly as before.
+2. `institution_settings.grading_scale` (jsonb, nullable) — the
+   **one** configurable grading scale used on every results screen
+   and report card. Null = default A+ ≥90, A ≥80, B ≥70, C ≥60,
+   D ≥50, F <50. Edit it in Exams → Grading Scale (admin/principal).
+3. **Structured Hifz**: `hifz_records` gains sabaq surah/ayah
+   range, sabqi/manzil para numbers, ghalti count, per-component
+   grades, target para/date, record type (daily/para test) and
+   nazra level/para/page — all additional to the free-text fields.
+   `students` gains `hifz_completed_at` + `hifz_sanad_number` for
+   the completion action and sanad certificate.
+
+In the app:
+
+- **Exams / امتحانات** (drawer): create/edit exams, publish toggle,
+  subjects per class (picker from structure subjects or free text,
+  bulk-add class subjects), marks-entry grid (roster by class,
+  absent flags, marks ≤ total validation), result sheet with
+  subject totals, percentage, grade, **dense-rank class/section
+  positions**, pass/fail, and per-student report-card print/share
+  (exam/term/year, position, exam-period attendance, signatures).
+  Deleting an exam/subject with entered marks is blocked —
+  unpublish instead.
+- **Portals**: parent/student dashboards and the results page show
+  a *Published Exam Results* section (new system) alongside legacy
+  results; unpublished exams never reach them.
+- **Hifz**: structured entry fields, per-student progress (current
+  para, target + days remaining, ghalti trend, nazra, para tests),
+  admin/principal **Mark Hifz Completed** (date + sanad number),
+  sanad certificate PDF.
+- **ID cards** (students/teachers lists + profiles; bulk by
+  class/section, photo or initials, 2×5 on A4 with cut guides) and
+  **certificates** (leaving/character/merit, editable fields,
+  A4 landscape) — these need no new SQL.
+- **Before the SQL is run:** everything degrades gracefully — the
+  Exams screens show an Urdu setup message naming this file,
+  legacy results/report cards keep working, Hifz records save
+  without the structured details (Urdu notice), and ID cards /
+  certificates work as normal. If Phase 6a has not run, exam
+  subjects key off class-name text instead of classes.

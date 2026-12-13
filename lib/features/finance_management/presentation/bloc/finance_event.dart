@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
 
 abstract class FinanceEvent extends Equatable {
   const FinanceEvent();
@@ -30,11 +31,15 @@ class CreateFeeVoucherEvent extends FinanceEvent {
 class SubmitFeePaymentEvent extends FinanceEvent {
   final String voucherId;
   final double amountPaid;
-  const SubmitFeePaymentEvent(
-      {required this.voucherId, required this.amountPaid});
+  final PaymentMethod method;
+  const SubmitFeePaymentEvent({
+    required this.voucherId,
+    required this.amountPaid,
+    this.method = PaymentMethod.cash,
+  });
 
   @override
-  List<Object?> get props => [voucherId, amountPaid];
+  List<Object?> get props => [voucherId, amountPaid, method];
 }
 
 class DeleteFeeVoucherEvent extends FinanceEvent {

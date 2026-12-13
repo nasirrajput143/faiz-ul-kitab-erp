@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Faiz-ul-Kitab uses the camera to take student and teacher profile photos. / طالب علم اور استاد کی پروفائل تصویر کے لیے کیمرہ استعمال ہوتا ہے۔</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Faiz-ul-Kitab uses the photo library to choose student and teacher profile photos. / طالب علم اور استاد کی پروفائل تصویر منتخب کرنے کے لیے گیلری استعمال ہوتی ہے۔</string>
 </dict>
 </plist>

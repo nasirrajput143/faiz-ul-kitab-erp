@@ -1,3 +1,4 @@
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
 import 'package:faiz_ul_kitab/features/settings_management/domain/entities/institution_settings.dart';
 
 /// Honest defaults used when the `institution_settings` table has no row
@@ -27,6 +28,10 @@ class InstitutionSettingsModel extends InstitutionSettings {
     required super.isDarkMode,
     required super.language,
     required super.autoBackupEnabled,
+    super.lateFineEnabled,
+    super.lateFineAmount,
+    super.lateFineGraceDays,
+    super.gradingScale,
   });
 
   factory InstitutionSettingsModel.fromJson(Map<String, dynamic> json) {
@@ -42,9 +47,21 @@ class InstitutionSettingsModel extends InstitutionSettings {
       language:
           json['language'] as String? ?? defaultInstitutionSettings.language,
       autoBackupEnabled: json['auto_backup_enabled'] as bool? ?? false,
+      // Phase 6b columns; absent pre-SQL -> disabled/0 defaults.
+      lateFineEnabled: json['late_fine_enabled'] as bool? ?? false,
+      lateFineAmount: (json['late_fine_amount'] as num?)?.toDouble() ?? 0.0,
+      lateFineGraceDays: (json['late_fine_grace_days'] as num?)?.toInt() ?? 0,
+      // Phase 6c column; absent/null/invalid pre-SQL -> default scale.
+      gradingScale: GradingScale.fromJson(json['grading_scale']),
     );
   }
 
+  /// NOTE: late-fine columns are deliberately NOT in [toJson] /
+  /// [toSupabaseJson]: saving institution settings must keep working
+  /// before supabase/phase6b_finance.sql runs. The finance depth
+  /// datasource updates those three columns separately. The Phase 6c
+  /// grading_scale column is likewise excluded; the exams datasource
+  /// updates it separately.
   Map<String, dynamic> toJson() {
     return {
       'institution_name': institutionName,

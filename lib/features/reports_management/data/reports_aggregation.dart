@@ -9,12 +9,20 @@ import 'package:faiz_ul_kitab/features/reports_management/domain/entities/report
 /// Definitions (Phase 2) — empty tables honestly produce zero metrics:
 /// - Financial: fee collected is the all-time sum of voucher
 ///   `paid_amount` (plus this month's slice by `payment_date`);
-///   outstanding is the sum of positive `total_amount - paid_amount`;
+///   outstanding is the sum of positive payable - paid, where
+///   payable = total_amount - discount_amount + late_fine_amount
+///   (Phase 6b columns; absent values count as 0);
 ///   expenses are the all-time sum of `financial_transactions` with
 ///   type 'expense'; other income is type 'income' excluding category
 ///   'Tuition Fee' (fee receipts are logged as such by the finance
 ///   module, so counting them again would double-count);
 ///   net = fee collected + other income - expenses.
+/// - Phase 6b: donations/fund balances are shown SEPARATELY and are
+///   never added to income or net (donations are not
+///   financial_transactions). Paid payslips are shown as a derived
+///   payroll expense with a separate net-after-payroll line; they
+///   are not copied into the ledger, so salary must not also be
+///   entered as a ledger expense.
 /// - Attendance: rows are the current month's `attendance_records`
 ///   (the datasource fetches that range). Percentages are
 ///   `present / marked * 100` for today and for the month, split by
@@ -33,9 +41,19 @@ List<ReportItemModel> buildReports({
   required List<Map<String, dynamic>> financialTransactions,
   required List<Map<String, dynamic>> hifzRecords,
   required DateTime now,
+  List<Map<String, dynamic>> funds = const [],
+  List<Map<String, dynamic>> donations = const [],
+  List<Map<String, dynamic>> payslips = const [],
 }) {
   return [
-    _financialReport(feeVouchers, financialTransactions, now),
+    _financialReport(
+      feeVouchers,
+      financialTransactions,
+      now,
+      funds: funds,
+      donations: donations,
+      payslips: payslips,
+    ),
     _attendanceReport(attendanceThisMonth, now),
     _academicReport(students, hifzRecords, now),
     _facultyReport(teachers, now),
@@ -45,16 +63,21 @@ List<ReportItemModel> buildReports({
 ReportItemModel _financialReport(
   List<Map<String, dynamic>> feeVouchers,
   List<Map<String, dynamic>> financialTransactions,
-  DateTime now,
-) {
+  DateTime now, {
+  List<Map<String, dynamic>> funds = const [],
+  List<Map<String, dynamic>> donations = const [],
+  List<Map<String, dynamic>> payslips = const [],
+}) {
   var feeCollectedTotal = 0.0;
   var feeCollectedThisMonth = 0.0;
   var outstanding = 0.0;
   for (final voucher in feeVouchers) {
-    final total = _number(voucher['total_amount']);
+    final payable = _number(voucher['total_amount']) -
+        _number(voucher['discount_amount']) +
+        _number(voucher['late_fine_amount']);
     final paid = _number(voucher['paid_amount']);
     feeCollectedTotal += paid;
-    if (total - paid > 0) outstanding += total - paid;
+    if (payable - paid > 0) outstanding += payable - paid;
     final paymentDate = _date(voucher['payment_date']);
     if (paymentDate != null && _isSameMonth(paymentDate, now)) {
       feeCollectedThisMonth += paid;
@@ -76,6 +99,27 @@ ReportItemModel _financialReport(
 
   final net = feeCollectedTotal + otherIncome - expenses;
 
+  // Phase 6b: fund balances + payroll paid, reported separately.
+  final balanceByFundId = <String, double>{};
+  var donationsTotal = 0.0;
+  for (final donation in donations) {
+    final amount = _number(donation['amount']);
+    donationsTotal += amount;
+    final fundId = _string(donation['fund_id']);
+    balanceByFundId[fundId] = (balanceByFundId[fundId] ?? 0) + amount;
+  }
+  final fundBalanceLines = <String>[
+    for (final fund in funds)
+      '${_string(fund['name'])}: '
+          '${_money(balanceByFundId[_string(fund['id'])] ?? 0)}',
+  ];
+  var payrollPaid = 0.0;
+  for (final payslip in payslips) {
+    if (_string(payslip['status']).trim().toLowerCase() == 'paid') {
+      payrollPaid += _number(payslip['net_amount']);
+    }
+  }
+
   return ReportItemModel(
     id: 'report_financial',
     title: 'Financial Report',
@@ -90,6 +134,15 @@ ReportItemModel _financialReport(
       'Other Income': _money(otherIncome),
       'Expenses': _money(expenses),
       'Net (Fees + Other Income - Expenses)': _money(net),
+      if (funds.isNotEmpty || donations.isNotEmpty) ...{
+        'Donations Received (separate from income)': _money(donationsTotal),
+        'Fund Balances':
+            fundBalanceLines.isEmpty ? 'None' : fundBalanceLines.join(', '),
+      },
+      if (payslips.isNotEmpty) ...{
+        'Payroll Paid (from payslips)': _money(payrollPaid),
+        'Net After Payroll': _money(net - payrollPaid),
+      },
     },
   );
 }

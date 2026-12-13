@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
+import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/repositories/finance_repository.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_event.dart';
@@ -66,8 +67,18 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       SubmitFeePaymentEvent event, Emitter<FinanceState> emit) async {
     emit(FinanceLoading());
     try {
-      await repository.submitFeePayment(event.voucherId, event.amountPaid);
-      emit(const FeePaymentSuccess('Fee payment recorded successfully!'));
+      final result = await repository.submitFeePayment(
+        event.voucherId,
+        event.amountPaid,
+        method: event.method,
+      );
+      emit(FeePaymentSuccess(
+        result.historyRecorded
+            ? 'Fee payment recorded successfully! / ادائیگی درج ہو گئی۔'
+            : 'Fee payment recorded successfully!\n'
+                '$phase6bPaymentFallbackUrdu\n'
+                '$phase6bPaymentFallbackEnglish',
+      ));
     } catch (e) {
       emit(FinanceError(
           friendlyErrorMessage(e, action: 'record the fee payment')));

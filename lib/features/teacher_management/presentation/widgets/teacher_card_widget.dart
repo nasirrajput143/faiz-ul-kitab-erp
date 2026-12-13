@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
 
 class TeacherCardWidget extends StatelessWidget {
@@ -21,9 +22,12 @@ class TeacherCardWidget extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.all(16),
-        leading: CircleAvatar(
+        leading: PersonAvatar(
+          name: teacher.name,
+          photoPath: teacher.photoPath,
+          radius: 20,
           backgroundColor: theme.primaryColor.withAlpha(30),
-          child: Icon(Icons.person_rounded, color: theme.primaryColor),
+          foregroundColor: theme.primaryColor,
         ),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

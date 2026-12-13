@@ -32,6 +32,13 @@ import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teache
 import 'package:faiz_ul_kitab/features/teacher_portal/presentation/pages/teacher_dashboard_page.dart';
 import 'package:faiz_ul_kitab/features/teacher_portal/presentation/pages/teacher_roster_page.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/expense_ledger_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/fee_structures_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/concessions_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/dues_ageing_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/payment_history_page.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/pages/donations_page.dart';
+import 'package:faiz_ul_kitab/features/payroll_management/presentation/pages/payroll_page.dart';
+import 'package:faiz_ul_kitab/features/payroll_management/presentation/pages/salary_profiles_page.dart';
 
 import 'package:faiz_ul_kitab/features/academic_results/presentation/pages/academic_results_page.dart';
 import 'package:faiz_ul_kitab/features/academic_results/presentation/pages/result_entry_page.dart';
@@ -41,7 +48,10 @@ import 'package:faiz_ul_kitab/features/academic_diary/presentation/pages/teacher
 import 'package:faiz_ul_kitab/features/timetable/presentation/pages/timetable_schedule_page.dart';
 import 'package:faiz_ul_kitab/features/timetable/presentation/pages/timetable_management_page.dart';
 import 'package:faiz_ul_kitab/features/notices/presentation/pages/notices_list_page.dart';
+import 'package:faiz_ul_kitab/features/structure_management/presentation/pages/structure_management_page.dart';
 import 'package:faiz_ul_kitab/features/notices/presentation/pages/notice_creation_page.dart';
+import 'package:faiz_ul_kitab/features/exams/presentation/pages/exams_page.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/presentation/pages/hifz_student_progress_page.dart';
 
 class AppRouter {
   static String _defaultLocationForRole(UserRole role) {
@@ -89,6 +99,7 @@ class AppRouter {
     if (role == UserRole.student) {
       return location.startsWith('/student') ||
           location == RouteNames.hifzProgressPath ||
+          location == RouteNames.hifzStudentProgressPath ||
           location == RouteNames.attendanceSummaryPath ||
           location == RouteNames.academicResultsPath ||
           location == RouteNames.academicPerformancePath ||
@@ -100,6 +111,7 @@ class AppRouter {
     if (role == UserRole.parent) {
       return location.startsWith('/parent') ||
           location == RouteNames.hifzProgressPath ||
+          location == RouteNames.hifzStudentProgressPath ||
           location == RouteNames.attendanceSummaryPath ||
           location == RouteNames.feeVouchersPath ||
           location == RouteNames.academicResultsPath ||
@@ -229,6 +241,41 @@ class AppRouter {
               path: RouteNames.expenseLedgerPath,
               name: RouteNames.expenseLedger,
               builder: (context, state) => const ExpenseLedgerPage(),
+            ),
+            GoRoute(
+              path: RouteNames.feeStructuresPath,
+              name: RouteNames.feeStructures,
+              builder: (context, state) => const FeeStructuresPage(),
+            ),
+            GoRoute(
+              path: RouteNames.concessionsPath,
+              name: RouteNames.concessions,
+              builder: (context, state) => const ConcessionsPage(),
+            ),
+            GoRoute(
+              path: RouteNames.duesAgeingPath,
+              name: RouteNames.duesAgeing,
+              builder: (context, state) => const DuesAgeingPage(),
+            ),
+            GoRoute(
+              path: RouteNames.paymentHistoryPath,
+              name: RouteNames.paymentHistory,
+              builder: (context, state) => const PaymentHistoryPage(),
+            ),
+            GoRoute(
+              path: RouteNames.donationsPath,
+              name: RouteNames.donations,
+              builder: (context, state) => const DonationsPage(),
+            ),
+            GoRoute(
+              path: RouteNames.payrollPath,
+              name: RouteNames.payroll,
+              builder: (context, state) => const PayrollPage(),
+            ),
+            GoRoute(
+              path: RouteNames.salaryProfilesPath,
+              name: RouteNames.salaryProfiles,
+              builder: (context, state) => const SalaryProfilesPage(),
             ),
             GoRoute(
               path: RouteNames.markAttendancePath,
@@ -368,6 +415,25 @@ class AppRouter {
               path: RouteNames.timetableManagementPath,
               name: RouteNames.timetableManagement,
               builder: (context, state) => const TimetableManagementPage(),
+            ),
+            GoRoute(
+              path: RouteNames.structureManagementPath,
+              name: RouteNames.structureManagement,
+              builder: (context, state) => const StructureManagementPage(),
+            ),
+            GoRoute(
+              path: RouteNames.examsPath,
+              name: RouteNames.exams,
+              builder: (context, state) => const ExamsPage(),
+            ),
+            GoRoute(
+              path: RouteNames.hifzStudentProgressPath,
+              name: RouteNames.hifzStudentProgress,
+              builder: (context, state) => HifzStudentProgressPage(
+                studentId: state.uri.queryParameters['studentId'] ?? '',
+                rollNumber: state.uri.queryParameters['roll'] ?? '',
+                studentName: state.uri.queryParameters['name'] ?? '',
+              ),
             ),
             GoRoute(
               path: RouteNames.noticesPath,

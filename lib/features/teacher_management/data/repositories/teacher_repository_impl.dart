@@ -28,17 +28,7 @@ class TeacherRepositoryImpl implements TeacherRepository {
 
   @override
   Future<void> addTeacher(Teacher teacher) async {
-    final model = TeacherModel(
-      id: teacher.id,
-      name: teacher.name,
-      employeeId: teacher.employeeId,
-      designation: teacher.designation,
-      department: teacher.department,
-      phone: teacher.phone,
-      qualification: teacher.qualification,
-      joiningDate: teacher.joiningDate,
-      status: teacher.status,
-    );
+    final model = TeacherModel.fromTeacher(teacher);
     if (remoteDataSource != null) {
       await remoteDataSource!.addTeacher(model);
       return;

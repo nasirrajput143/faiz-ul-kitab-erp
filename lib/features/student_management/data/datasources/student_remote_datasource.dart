@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
+import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 
@@ -117,7 +118,21 @@ class StudentRemoteDataSourceImpl implements StudentRemoteDataSource {
   @override
   Future<void> addStudent(StudentModel student) async {
     await _ensureRollNumberAvailable(student.rollNumber);
-    await _client.from('students').insert(student.toSupabaseJson());
+    try {
+      await _client.from('students').insert(student.toSupabaseJson());
+    } catch (e) {
+      if (!isPhase6SetupMissing(e)) rethrow;
+      // Phase 6a SQL not run yet: the class/profile columns do not
+      // exist. Retry once without them so the admission itself still
+      // saves, then surface a notice if details were dropped (same
+      // pattern as Hifz remarks in Phase 3).
+      final coreOnly = student.toSupabaseJson()
+        ..removeWhere((key, _) => studentPhase6Columns.contains(key));
+      await _client.from('students').insert(coreOnly);
+      if (student.hasPhase6Details) {
+        throw const StudentDetailsNotSavedException();
+      }
+    }
   }
 
   @override
@@ -130,20 +145,59 @@ class StudentRemoteDataSourceImpl implements StudentRemoteDataSource {
         student.gradeOrDepartment.trim().toLowerCase().contains('hifz') ||
         student.gradeOrDepartment.contains('حفظ');
 
-    final data = await _client
-        .from('students')
-        .update({
-          'roll_number': student.rollNumber,
-          'full_name': student.fullName,
-          'father_name': student.fatherName,
-          'grade_or_department': student.gradeOrDepartment,
-          'is_hifz_student': isHifz,
-          'guardian_phone': student.guardianPhone,
-          'is_active': student.isActive,
-        })
-        .eq('id', student.id)
-        .select()
-        .single();
-    return StudentModel.fromJson(Map<String, dynamic>.from(data));
+    final payload = <String, dynamic>{
+      'roll_number': student.rollNumber,
+      'full_name': student.fullName,
+      'father_name': student.fatherName,
+      'grade_or_department': student.gradeOrDepartment,
+      'is_hifz_student': isHifz,
+      'guardian_phone': student.guardianPhone,
+      'is_active': student.isActive,
+      ...student.phase6Json(),
+    };
+
+    try {
+      final data = await _client
+          .from('students')
+          .update(payload)
+          .eq('id', student.id)
+          .select()
+          .single();
+      return StudentModel.fromJson(Map<String, dynamic>.from(data));
+    } catch (e) {
+      if (!isPhase6SetupMissing(e)) rethrow;
+      // Phase 6a SQL not run yet: retry with core fields only so the
+      // edit still saves; notice if profile details were dropped.
+      final coreOnly = Map<String, dynamic>.from(payload)
+        ..removeWhere((key, _) => studentPhase6Columns.contains(key));
+      final data = await _client
+          .from('students')
+          .update(coreOnly)
+          .eq('id', student.id)
+          .select()
+          .single();
+      if (student.hasPhase6Details) {
+        throw const StudentDetailsNotSavedException();
+      }
+      return StudentModel.fromJson(Map<String, dynamic>.from(data));
+    }
   }
+}
+
+/// The student record saved, but Phase 6a profile/structure details
+/// could not be stored because supabase/phase6a_structure.sql has not
+/// run yet. Shown as a notice, not a failure of the whole save.
+class StudentDetailsNotSavedException extends UserFacingException {
+  const StudentDetailsNotSavedException()
+      : super(
+          urduMessage: 'طالب علم کا ریکارڈ محفوظ ہو گیا ہے، مگر کلاس اور اضافی '
+              'تفصیلات محفوظ نہیں ہو سکیں۔ براہ کرم منتظم سے کہیں کہ '
+              'Supabase SQL Editor میں supabase/phase6a_structure.sql '
+              'فائل چلائیں، پھر یہ تفصیلات دوبارہ درج کریں۔',
+          englishMessage:
+              'The student record was saved, but the class and extra '
+              'profile details could not be stored. Please ask the '
+              'administrator to run supabase/phase6a_structure.sql in '
+              'the Supabase SQL Editor, then enter those details again.',
+        );
 }

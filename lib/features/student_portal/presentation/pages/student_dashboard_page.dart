@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
+import 'package:faiz_ul_kitab/features/exams/presentation/widgets/published_exam_results_section.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
@@ -161,11 +163,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       totalObt += r.obtainedMarks;
     }
     final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 0.0;
-    final overallGrade = totalMax <= 0
-        ? '—'
-        : (overallPct >= 90
-            ? 'A+'
-            : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C')));
+    final overallGrade =
+        totalMax <= 0 ? '—' : gradeForPercentage(overallPct);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -242,6 +241,13 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 ],
               );
             },
+          ),
+
+          // Phase 6c: my published exam results (hides itself
+          // pre-SQL / when nothing is published).
+          PublishedExamResultsSection(
+            rollNumber: student.rollNumber,
+            studentId: student.id,
           ),
 
           const SizedBox(height: 24),

@@ -15,6 +15,9 @@ import 'package:faiz_ul_kitab/features/finance_management/presentation/widgets/f
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_depth_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/finance_management/presentation/widgets/finance_depth_widgets.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
 
 class FinanceOverviewPage extends StatelessWidget {
   const FinanceOverviewPage({super.key});
@@ -33,8 +36,134 @@ class FinanceOverviewPage extends StatelessWidget {
   }
 }
 
-class FinanceOverviewView extends StatelessWidget {
+class FinanceOverviewView extends StatefulWidget {
   const FinanceOverviewView({super.key});
+
+  @override
+  State<FinanceOverviewView> createState() => _FinanceOverviewViewState();
+}
+
+class _FinanceOverviewViewState extends State<FinanceOverviewView> {
+  FinanceOverviewExtras? _extras;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExtras();
+  }
+
+  /// Phase 6b extras (fund balances + derived payroll expense).
+  /// Failure only hides this section; the existing overview is
+  /// unaffected, and missing phase6b tables show the setup banner.
+  Future<void> _loadExtras() async {
+    try {
+      final extras = await FinanceDepthRemoteDataSource().getOverviewExtras();
+      if (mounted) setState(() => _extras = extras);
+    } catch (_) {
+      if (mounted) {
+        setState(
+            () => _extras = const FinanceOverviewExtras(setupMissing: true));
+      }
+    }
+  }
+
+  Widget _buildExtrasSection(
+      BuildContext context, double collected, double expenses) {
+    final theme = Theme.of(context);
+    final extras = _extras;
+    if (extras == null) return const SizedBox.shrink();
+    if (extras.setupMissing) {
+      return const Column(
+        children: [
+          SizedBox(height: 24),
+          Phase6bSetupBanner(),
+        ],
+      );
+    }
+    final netAfterPayroll = collected - expenses - extras.payrollPaidTotal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 24),
+        Text(
+          'Donation Funds & Payroll / عطیات فنڈز و تنخواہیں',
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          elevation: 1.5,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final fund in extras.funds)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('${fund.name} (${fund.type.label})'),
+                        Text(
+                          formatPkr(fund.balance),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                const Divider(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total donations (separate from income)'),
+                    Text(
+                      formatPkr(extras.donationsTotal),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Payroll paid (from payslips)'),
+                    Text(
+                      '- ${formatPkr(extras.payrollPaidTotal)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Net after payroll'),
+                    Text(
+                      formatPkr(netAfterPayroll),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Donations never count into fee income/net. Payroll '
+                  'paid is derived from paid payslips — do not also '
+                  'enter salary as a ledger expense.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +179,7 @@ class FinanceOverviewView extends StatelessWidget {
             tooltip: 'Refresh / تروتازہ کریں',
             onPressed: () {
               context.read<FinanceBloc>().add(LoadFinanceOverview());
+              _loadExtras();
             },
           ),
         ],
@@ -146,6 +276,66 @@ class FinanceOverviewView extends StatelessWidget {
                         color: Colors.orange,
                         onTap: () => context.pushNamed(RouteNames.notices),
                       ),
+                      ShortcutItem(
+                        label: 'Fee Structures',
+                        urduLabel: 'فیس اسٹرکچر',
+                        icon: Icons.account_tree_rounded,
+                        color: Colors.teal.shade700,
+                        onTap: () =>
+                            context.pushNamed(RouteNames.feeStructures),
+                      ),
+                      ShortcutItem(
+                        label: 'Bulk Generate',
+                        urduLabel: 'واؤچرز بنائیں',
+                        icon: Icons.receipt_long_rounded,
+                        color: Colors.indigo,
+                        onTap: () =>
+                            context.pushNamed(RouteNames.feeStructures),
+                      ),
+                      ShortcutItem(
+                        label: 'Concessions',
+                        urduLabel: 'رعایتیں',
+                        icon: Icons.percent_rounded,
+                        color: Colors.green.shade800,
+                        onTap: () => context.pushNamed(RouteNames.concessions),
+                      ),
+                      ShortcutItem(
+                        label: 'Dues & Defaulters',
+                        urduLabel: 'بقایا جات',
+                        icon: Icons.pending_actions_rounded,
+                        color: Colors.red.shade800,
+                        onTap: () => context.pushNamed(RouteNames.duesAgeing),
+                      ),
+                      ShortcutItem(
+                        label: 'Payment History',
+                        urduLabel: 'ادائیگی تاریخ',
+                        icon: Icons.history_rounded,
+                        color: Colors.blueGrey,
+                        onTap: () =>
+                            context.pushNamed(RouteNames.paymentHistory),
+                      ),
+                      ShortcutItem(
+                        label: 'Donations',
+                        urduLabel: 'عطیات',
+                        icon: Icons.volunteer_activism_rounded,
+                        color: Colors.teal.shade900,
+                        onTap: () => context.pushNamed(RouteNames.donations),
+                      ),
+                      ShortcutItem(
+                        label: 'Payroll',
+                        urduLabel: 'تنخواہیں',
+                        icon: Icons.payments_rounded,
+                        color: Colors.deepPurple,
+                        onTap: () => context.pushNamed(RouteNames.payroll),
+                      ),
+                      ShortcutItem(
+                        label: 'Salary Profiles',
+                        urduLabel: 'تنخواہ پروفائلز',
+                        icon: Icons.badge_rounded,
+                        color: Colors.brown,
+                        onTap: () =>
+                            context.pushNamed(RouteNames.salaryProfiles),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -196,6 +386,8 @@ class FinanceOverviewView extends StatelessWidget {
                       );
                     },
                   ),
+                  _buildExtrasSection(
+                      context, state.totalCollected, state.totalExpenses),
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

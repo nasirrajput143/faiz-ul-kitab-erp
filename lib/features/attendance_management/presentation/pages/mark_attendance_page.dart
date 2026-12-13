@@ -11,6 +11,9 @@ import 'package:faiz_ul_kitab/features/attendance_management/presentation/bloc/a
 import 'package:faiz_ul_kitab/features/attendance_management/presentation/bloc/attendance_event.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/presentation/bloc/attendance_state.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/presentation/widgets/attendance_tile_widget.dart';
+import 'package:faiz_ul_kitab/features/attendance_management/domain/entities/attendance_record.dart';
+import 'package:faiz_ul_kitab/features/structure_management/data/datasources/structure_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
 
 class MarkAttendancePage extends StatelessWidget {
   final String? initialFilter;
@@ -57,6 +60,14 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
   String _selectedType = 'student'; // 'student' or 'staff'
   DateTime _selectedDate = DateTime.now();
 
+  // Phase 6a class/section roster filter (students only). The picker
+  // hides itself until structure is set up, and the links map stays
+  // empty then, so the roster behaves exactly as before.
+  String? _filterClassId;
+  String? _filterSectionId;
+  Map<String, ({String? classId, String? sectionId})> _studentClassLinks =
+      const {};
+
   final List<String> _departments = const [
     'ALL',
     'Hifz Department',
@@ -69,6 +80,17 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
   void initState() {
     super.initState();
     _statusFilter = widget.initialFilter ?? 'all';
+    _loadStudentClassLinks();
+  }
+
+  Future<void> _loadStudentClassLinks() async {
+    try {
+      final links =
+          await StructureRemoteDataSourceImpl().getStudentClassLinks();
+      if (mounted) setState(() => _studentClassLinks = links);
+    } catch (_) {
+      // Phase 6a SQL not run yet: no class filter, roster unchanged.
+    }
   }
 
   @override
@@ -340,6 +362,20 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                       ),
                     ],
                   ),
+                  // Phase 6a: class/section filter for the student
+                  // roster (hidden until structure is set up).
+                  if (_selectedType == 'student') ...[
+                    const SizedBox(height: 10),
+                    ClassSectionPicker(
+                      noneLabel: 'All Classes / تمام کلاسز',
+                      onChanged: (selection) {
+                        setState(() {
+                          _filterClassId = selection?.classId;
+                          _filterSectionId = selection?.sectionId;
+                        });
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 10),
 
                   // Row 3: Status Filter Chips
@@ -392,7 +428,23 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                   }
 
                   if (state is AttendanceRosterLoaded) {
-                    final displayedRoster = state.displayedRoster;
+                    var displayedRoster = state.displayedRoster;
+                    // Phase 6a class/section filter (display only;
+                    // saving still submits the loaded roster, same
+                    // as the status filter).
+                    if (_selectedType == 'student' && _filterClassId != null) {
+                      displayedRoster = displayedRoster.where((record) {
+                        final link = _studentClassLinks[record.personId];
+                        if (link?.classId != _filterClassId) return false;
+                        if (_filterSectionId != null &&
+                            link?.sectionId != _filterSectionId) {
+                          return false;
+                        }
+                        return true;
+                      }).toList();
+                    }
+                    int countStatus(AttendanceStatus status) =>
+                        displayedRoster.where((r) => r.status == status).length;
 
                     if (displayedRoster.isEmpty) {
                       return Center(
@@ -435,16 +487,20 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                               ),
                               Row(
                                 children: [
-                                  _buildStatBadge('P: ${state.presentCount}',
+                                  _buildStatBadge(
+                                      'P: ${countStatus(AttendanceStatus.present)}',
                                       Colors.green.shade700),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('A: ${state.absentCount}',
+                                  _buildStatBadge(
+                                      'A: ${countStatus(AttendanceStatus.absent)}',
                                       Colors.red.shade700),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('L: ${state.lateCount}',
+                                  _buildStatBadge(
+                                      'L: ${countStatus(AttendanceStatus.late)}',
                                       Colors.amber.shade800),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('Lv: ${state.leaveCount}',
+                                  _buildStatBadge(
+                                      'Lv: ${countStatus(AttendanceStatus.leave)}',
                                       Colors.blue.shade700),
                                 ],
                               ),

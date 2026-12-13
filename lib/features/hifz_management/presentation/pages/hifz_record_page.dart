@@ -8,6 +8,7 @@ import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_loc
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/repositories/hifz_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/domain/entities/hifz_record.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/domain/hifz_progress.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_bloc.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_event.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_state.dart';
@@ -57,6 +58,27 @@ class _HifzRecordViewState extends State<HifzRecordView> {
   HifzGrade _selectedGrade = HifzGrade.mumtaz;
   bool _isCompletedHafiz = false;
 
+  // Phase 6c structured entry (all optional; free-text fields above
+  // keep working). Pre-SQL saves drop these with an Urdu notice.
+  String _recordType = 'daily';
+  String? _sabaqSurah;
+  final _ayahFromController = TextEditingController();
+  final _ayahToController = TextEditingController();
+  final _sabqiParaController = TextEditingController();
+  final _manzilParaController = TextEditingController();
+  final _ghaltiController = TextEditingController();
+  String? _sabaqGrade;
+  String? _sabqiGrade;
+  String? _manzilGrade;
+  final _targetParaController = TextEditingController();
+  DateTime? _targetDate;
+  String? _nazraLevel;
+  final _nazraParaController = TextEditingController();
+  final _nazraPageController = TextEditingController();
+
+  int? _parseOptionalInt(TextEditingController controller) =>
+      int.tryParse(controller.text.trim());
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +116,14 @@ class _HifzRecordViewState extends State<HifzRecordView> {
     _sabqiController.dispose();
     _manzilController.dispose();
     _remarksController.dispose();
+    _ayahFromController.dispose();
+    _ayahToController.dispose();
+    _sabqiParaController.dispose();
+    _manzilParaController.dispose();
+    _ghaltiController.dispose();
+    _targetParaController.dispose();
+    _nazraParaController.dispose();
+    _nazraPageController.dispose();
     super.dispose();
   }
 
@@ -102,6 +132,24 @@ class _HifzRecordViewState extends State<HifzRecordView> {
       if (_selectedStudent == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please select a student')),
+        );
+        return;
+      }
+
+      final structuredError = validateHifzStructured(
+        sabaqAyahFrom: _parseOptionalInt(_ayahFromController),
+        sabaqAyahTo: _parseOptionalInt(_ayahToController),
+        sabqiPara: _parseOptionalInt(_sabqiParaController),
+        manzilPara: _parseOptionalInt(_manzilParaController),
+        ghaltiCount: _parseOptionalInt(_ghaltiController),
+        targetPara: _parseOptionalInt(_targetParaController),
+        nazraPara: _parseOptionalInt(_nazraParaController),
+        nazraPage: _parseOptionalInt(_nazraPageController),
+      );
+      if (structuredError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(structuredError), backgroundColor: Colors.red),
         );
         return;
       }
@@ -122,10 +170,45 @@ class _HifzRecordViewState extends State<HifzRecordView> {
         isCompletedHafiz: _isCompletedHafiz,
         completionDate: _isCompletedHafiz ? _selectedDate : null,
         totalParasCompleted: _isCompletedHafiz ? 30 : para,
+        sabaqSurah: _sabaqSurah,
+        sabaqAyahFrom: _parseOptionalInt(_ayahFromController),
+        sabaqAyahTo: _parseOptionalInt(_ayahToController),
+        sabqiPara: _parseOptionalInt(_sabqiParaController),
+        manzilPara: _parseOptionalInt(_manzilParaController),
+        ghaltiCount: _parseOptionalInt(_ghaltiController),
+        sabaqGrade: _sabaqGrade,
+        sabqiGrade: _sabqiGrade,
+        manzilGrade: _manzilGrade,
+        targetPara: _parseOptionalInt(_targetParaController),
+        targetDate: _targetDate,
+        recordType: _recordType,
+        nazraLevel: _nazraLevel,
+        nazraPara: _parseOptionalInt(_nazraParaController),
+        nazraPage: _parseOptionalInt(_nazraPageController),
       );
 
       context.read<HifzBloc>().add(SaveHifzRecordEvent(record));
     }
+  }
+
+  Widget _componentGradeDropdown(
+    String label,
+    String? value,
+    ValueChanged<String?> onChanged,
+  ) {
+    return DropdownButtonFormField<String?>(
+      value: value,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<String?>(value: null, child: Text('—')),
+        for (final grade in hifzComponentGrades)
+          DropdownMenuItem<String?>(value: grade, child: Text(grade)),
+      ],
+      onChanged: onChanged,
+    );
   }
 
   @override
@@ -145,7 +228,7 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                 backgroundColor: Colors.green,
                 // The Phase 3 remarks notice is longer; keep it readable.
                 duration: Duration(
-                    seconds: state.message.contains('phase3') ? 10 : 4),
+                    seconds: state.message.contains('phase') ? 10 : 4),
               ),
             );
             if (Navigator.of(context).canPop()) {
@@ -331,9 +414,215 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                   hintText: 'Teacher Remarks / Tajweed Comments',
                   labelText: 'Teacher Remarks',
                 ),
+                const SizedBox(height: 24),
+
+                // 9. Phase 6c structured details (optional)
+                Text('Structured Details / تفصیلات (اختیاری)',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(
+                  'Surah/ayah, ghalti count, target and nazra progress. '
+                  'Saved once supabase/phase6c_exams_hifz.sql has run; '
+                  'until then the record saves without them.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _recordType,
+                  decoration: const InputDecoration(
+                    labelText: 'Record Type / قسم',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'daily', child: Text('Daily / روزانہ')),
+                    DropdownMenuItem(
+                        value: 'para_test',
+                        child: Text('Para Test / پارہ ٹیسٹ')),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _recordType = value ?? 'daily'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  value: _sabaqSurah,
+                  decoration: const InputDecoration(
+                    labelText: 'Sabaq Surah / سبق کی سورت',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                        value: null, child: Text('— Not set —')),
+                    for (final label in surahLabels)
+                      DropdownMenuItem<String?>(
+                          value: label, child: Text(label)),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _sabaqSurah = value),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _ayahFromController,
+                        hintText: 'Ayah From',
+                        labelText: 'Ayah From / آیت سے',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _ayahToController,
+                        hintText: 'Ayah To',
+                        labelText: 'Ayah To / آیت تک',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _sabqiParaController,
+                        hintText: 'Sabqi Para (1-30)',
+                        labelText: 'Sabqi Para / سبقی پارہ',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _manzilParaController,
+                        hintText: 'Manzil Para (1-30)',
+                        labelText: 'Manzil Para / منزل پارہ',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _ghaltiController,
+                        hintText: 'Ghalti Count',
+                        labelText: 'Ghalti / غلطیاں',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _componentGradeDropdown(
+                        'Sabaq Grade',
+                        _sabaqGrade,
+                        (v) => setState(() => _sabaqGrade = v),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _componentGradeDropdown(
+                        'Sabqi Grade',
+                        _sabqiGrade,
+                        (v) => setState(() => _sabqiGrade = v),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _componentGradeDropdown(
+                        'Manzil Grade',
+                        _manzilGrade,
+                        (v) => setState(() => _manzilGrade = v),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _targetParaController,
+                        hintText: 'Target Para (1-30)',
+                        labelText: 'Target Para / ہدف پارہ',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _targetDate ??
+                                DateTime.now()
+                                    .add(const Duration(days: 30)),
+                            firstDate: DateTime.now()
+                                .subtract(const Duration(days: 365)),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setState(() => _targetDate = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.flag_rounded),
+                        label: Text(_targetDate == null
+                            ? 'Target Date / ہدف تاریخ'
+                            : 'Target: ${_targetDate!.day}/${_targetDate!.month}/${_targetDate!.year}'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        value: _nazraLevel,
+                        decoration: const InputDecoration(
+                          labelText: 'Nazra Level / ناظرہ درجہ',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                              value: null, child: Text('— Not set —')),
+                          for (final entry in nazraLevels.entries)
+                            DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(entry.value)),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _nazraLevel = value),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _nazraParaController,
+                        hintText: 'Nazra Para (1-30)',
+                        labelText: 'Nazra Para',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _nazraPageController,
+                        hintText: 'Nazra Page',
+                        labelText: 'Nazra Page / صفحہ',
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 20),
 
-                // 9. Hafiz Completion Toggle
+                // 10. Hafiz Completion Toggle
                 Card(
                   elevation: 1,
                   shape: RoundedRectangleBorder(
@@ -357,7 +646,7 @@ class _HifzRecordViewState extends State<HifzRecordView> {
                 ),
                 const SizedBox(height: 28),
 
-                // 10. Submit Button
+                // 11. Submit Button
                 BlocBuilder<HifzBloc, HifzState>(
                   builder: (context, state) {
                     return SizedBox(

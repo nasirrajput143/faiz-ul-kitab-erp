@@ -93,3 +93,30 @@ String? marksValidator({required num? obtained, required num? total}) {
   }
   return null;
 }
+
+/// Pakistani CNIC (#####-#######-#), optional by default: empty is
+/// accepted, a non-empty value must contain exactly 13 digits
+/// (dashes/spaces allowed). Light validation only — NADRA check
+/// digits are not verified.
+String? cnicValidator(String? value, {bool required = false}) {
+  final trimmed = value?.trim() ?? '';
+  if (trimmed.isEmpty) {
+    return required ? 'CNIC is required / شناختی کارڈ نمبر ضروری ہے' : null;
+  }
+  final digits = trimmed.replaceAll(RegExp(r'[\s-]'), '');
+  if (!RegExp(r'^\d{13}$').hasMatch(digits)) {
+    return 'Enter a valid CNIC (13 digits) / درست شناختی کارڈ نمبر درج کریں';
+  }
+  return null;
+}
+
+/// Optional non-negative amount (e.g. basic salary): empty accepted,
+/// otherwise must parse and be >= 0.
+String? optionalAmountValidator(String? value, {String label = 'Amount'}) {
+  final trimmed = value?.trim() ?? '';
+  if (trimmed.isEmpty) return null;
+  final amount = double.tryParse(trimmed.replaceAll(',', ''));
+  if (amount == null) return 'Enter a valid $label / درست رقم درج کریں';
+  if (amount < 0) return '$label cannot be negative / رقم منفی نہیں ہو سکتی';
+  return null;
+}

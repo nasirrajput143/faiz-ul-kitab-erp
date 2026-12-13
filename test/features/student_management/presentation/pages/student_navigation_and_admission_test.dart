@@ -54,12 +54,12 @@ void main() {
 
       // Verify text fields exist and are empty
       final textFields = find.byType(TextFormField);
-      expect(
-          textFields,
-          findsNWidgets(
-              5)); // roll number, full name, father name, department, phone
+      // Phase 6a: roll, name, father, department (free-text fallback
+      // while structure is not set up), phone, plus optional guardian
+      // relation, phone 2, address, previous school, B-form.
+      expect(textFields, findsNWidgets(10));
 
-      for (int i = 0; i < 5; i++) {
+      for (int i = 0; i < 10; i++) {
         final formField = tester.widget<TextFormField>(textFields.at(i));
         expect(formField.controller?.text, isEmpty);
       }

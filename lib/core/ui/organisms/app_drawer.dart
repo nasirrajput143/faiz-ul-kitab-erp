@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/config/app_config.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_bloc.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_event.dart';
@@ -142,11 +143,27 @@ class AppDrawer extends StatelessWidget {
                       },
                     ),
                     ListTile(
+                      leading: const Icon(Icons.class_rounded),
+                      title: const Text('Classes & Subjects / کلاسز'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.pushNamed(RouteNames.structureManagement);
+                      },
+                    ),
+                    ListTile(
                       leading: const Icon(Icons.auto_stories_rounded),
                       title: const Text('Hifz Records'),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.hifzProgress);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.assignment_rounded),
+                      title: const Text('Exams / امتحانات'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.pushNamed(RouteNames.exams);
                       },
                     ),
                   ],
@@ -283,11 +300,59 @@ class AppDrawer extends StatelessWidget {
                     },
                   ),
                   ListTile(
+                    leading: const Icon(Icons.account_tree_rounded),
+                    title: const Text('Fee Structures / فیس اسٹرکچر'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.feeStructures);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.pending_actions_rounded),
+                    title: const Text('Dues & Defaulters / بقایا جات'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.duesAgeing);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.volunteer_activism_rounded),
+                    title: const Text('Donations / عطیات'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.donations);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.payments_rounded),
+                    title: const Text('Payroll / تنخواہیں'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.payroll);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.class_rounded),
+                    title: const Text('Classes & Subjects / کلاسز و مضامین'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.structureManagement);
+                    },
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.grade_rounded),
                     title: const Text('Exam Results / امتحانی نتائج'),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.academicResults);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.assignment_rounded),
+                    title: const Text('Exams / امتحانات'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.pushNamed(RouteNames.exams);
                     },
                   ),
                   ListTile(
@@ -304,6 +369,16 @@ class AppDrawer extends StatelessWidget {
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.notices);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.workspace_premium_rounded),
+                    title: const Text('Certificates / اسناد'),
+                    onTap: () {
+                      final rootContext =
+                          Navigator.of(context, rootNavigator: true).context;
+                      Navigator.pop(context);
+                      showCertificateDialog(rootContext);
                     },
                   ),
                   ListTile(

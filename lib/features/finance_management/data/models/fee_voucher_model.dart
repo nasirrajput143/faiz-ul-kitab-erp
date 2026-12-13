@@ -13,6 +13,11 @@ class FeeVoucherModel extends FeeVoucher {
     required super.status,
     required super.dueDate,
     super.paymentDate,
+    super.discountAmount,
+    super.discountReason,
+    super.lateFineAmount,
+    super.lateFineReason,
+    super.classId,
   });
 
   factory FeeVoucherModel.fromJson(Map<String, dynamic> json) {
@@ -34,6 +39,12 @@ class FeeVoucherModel extends FeeVoucher {
       paymentDate: json['payment_date'] != null
           ? DateTime.parse(json['payment_date'] as String)
           : null,
+      // Phase 6b columns; absent (pre-SQL rows) parse as 0/null.
+      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0.0,
+      discountReason: json['discount_reason'] as String?,
+      lateFineAmount: (json['late_fine_amount'] as num?)?.toDouble() ?? 0.0,
+      lateFineReason: json['late_fine_reason'] as String?,
+      classId: json['class_id'] as String?,
     );
   }
 
@@ -49,6 +60,11 @@ class FeeVoucherModel extends FeeVoucher {
       'status': status.name,
       'due_date': dueDate.toIso8601String(),
       'payment_date': paymentDate?.toIso8601String(),
+      'discount_amount': discountAmount,
+      'discount_reason': discountReason,
+      'late_fine_amount': lateFineAmount,
+      'late_fine_reason': lateFineReason,
+      'class_id': classId,
     };
   }
 
@@ -73,6 +89,21 @@ class FeeVoucherModel extends FeeVoucher {
     }
     if (isUuidValue(studentId)) {
       map['student_id'] = studentId;
+    }
+    // Phase 6b columns are only sent when they carry a value, so
+    // creating a plain voucher keeps working before
+    // supabase/phase6b_finance.sql has run (the columns do not exist
+    // yet and PostgREST would reject the whole insert).
+    if (discountAmount != 0) map['discount_amount'] = discountAmount;
+    if (discountReason != null && discountReason!.trim().isNotEmpty) {
+      map['discount_reason'] = discountReason!.trim();
+    }
+    if (lateFineAmount != 0) map['late_fine_amount'] = lateFineAmount;
+    if (lateFineReason != null && lateFineReason!.trim().isNotEmpty) {
+      map['late_fine_reason'] = lateFineReason!.trim();
+    }
+    if (classId != null && isUuidValue(classId!)) {
+      map['class_id'] = classId;
     }
     return map;
   }

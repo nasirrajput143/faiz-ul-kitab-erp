@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/export/csv_export.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_local_datasource.dart';
@@ -14,6 +15,7 @@ import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/stud
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_event.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_state.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/widgets/student_card_widget.dart';
+import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
 
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
@@ -62,6 +64,12 @@ class _StudentListViewState extends State<StudentListView> {
   late String _selectedDepartment;
   late String _statusFilter;
 
+  // Phase 6a class/section filter (null = all). The picker hides
+  // itself when structure is not set up yet, so this stays inert.
+  String? _filterClassId;
+  String? _filterSectionId;
+  int _classPickerReset = 0;
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +93,9 @@ class _StudentListViewState extends State<StudentListView> {
       _searchController.clear();
       _selectedDepartment = 'ALL';
       _statusFilter = 'ALL';
+      _filterClassId = null;
+      _filterSectionId = null;
+      _classPickerReset++;
     });
     context.read<StudentBloc>().add(const SearchStudents(''));
   }
@@ -121,6 +132,27 @@ class _StudentListViewState extends State<StudentListView> {
                                   : 'Student Management / طلبہ ڈائریکٹری',
         ),
         actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.badge_rounded),
+            tooltip: 'ID Cards & Certificates / کارڈ و اسناد',
+            onSelected: (value) {
+              if (value == 'id_cards') {
+                showBulkStudentIdCardsDialog(context);
+              } else if (value == 'certificates') {
+                showCertificateDialog(context);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'id_cards',
+                child: Text('ID Cards (by class) / شناختی کارڈ'),
+              ),
+              PopupMenuItem(
+                value: 'certificates',
+                child: Text('Certificates / اسناد'),
+              ),
+            ],
+          ),
           CsvExportButton(
             tooltip: 'Export students (CSV)',
             onPressed: () {
@@ -194,6 +226,14 @@ class _StudentListViewState extends State<StudentListView> {
               // Status Filter
               if (_statusFilter == 'ACTIVE' && !s.isActive) return false;
               if (_statusFilter == 'INACTIVE' && s.isActive) return false;
+
+              // Phase 6a class/section filter
+              if (_filterClassId != null && s.classId != _filterClassId) {
+                return false;
+              }
+              if (_filterSectionId != null && s.sectionId != _filterSectionId) {
+                return false;
+              }
 
               return true;
             }).toList();
@@ -379,6 +419,7 @@ class _StudentListViewState extends State<StudentListView> {
                         ),
                         if (_selectedDepartment != 'ALL' ||
                             _statusFilter != 'ALL' ||
+                            _filterClassId != null ||
                             _searchController.text.isNotEmpty)
                           TextButton.icon(
                             icon: const Icon(Icons.filter_alt_off_rounded,
@@ -389,6 +430,20 @@ class _StudentListViewState extends State<StudentListView> {
                       ],
                     ),
                     const SizedBox(height: 10),
+
+                    // Phase 6a: class/section filter (hidden until
+                    // structure is set up).
+                    ClassSectionPicker(
+                      key: ValueKey(_classPickerReset),
+                      noneLabel: 'All Classes / تمام کلاسز',
+                      onChanged: (selection) {
+                        setState(() {
+                          _filterClassId = selection?.classId;
+                          _filterSectionId = selection?.sectionId;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
 
                     // Multi-Attribute Search Field
                     TextField(

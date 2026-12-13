@@ -13,6 +13,12 @@ import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teach
 import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/datasources/timetable_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/models/timetable_model.dart';
+import 'package:faiz_ul_kitab/core/photos/photo_service.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
 
 class TeacherProfilePage extends StatefulWidget {
   final String teacherId;
@@ -40,6 +46,8 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
   List<TimetableModel> _schedule = [];
   bool _canManageStatus = false;
   bool _isUpdatingStatus = false;
+  bool _isUploadingPhoto = false;
+  final PhotoService _photoService = PhotoService();
 
   @override
   void initState() {
@@ -149,6 +157,76 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     }
   }
 
+  Future<void> _changePhoto() async {
+    final teacher = _teacher;
+    if (teacher == null || _isUploadingPhoto) return;
+    final picked = await pickProfilePhoto(context);
+    if (picked == null || !mounted) return;
+    setState(() => _isUploadingPhoto = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final path = await _photoService.uploadPhoto(
+        table: 'teachers',
+        recordId: teacher.id,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _teacher = teacher.copyWith(photoPath: path);
+        _isUploadingPhoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Photo updated / تصویر اپ ڈیٹ ہو گئی'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(friendlyErrorMessage(e, action: 'upload the photo')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showEditDialog() async {
+    final teacher = _teacher;
+    if (teacher == null) return;
+    final updated = await showDialog<TeacherModel>(
+      context: context,
+      builder: (dialogContext) => _EditTeacherDialog(teacher: teacher),
+    );
+    if (updated == null || !mounted) return;
+    try {
+      final saved = await _teacherDataSource.updateTeacher(updated);
+      if (!mounted) return;
+      setState(() => _teacher = saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Teacher updated / استاد کا ریکارڈ اپ ڈیٹ ہو گیا'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(friendlyErrorMessage(e, action: 'update the teacher')),
+          backgroundColor: e is TeacherDetailsNotSavedException
+              ? Colors.orange.shade800
+              : Colors.red,
+        ),
+      );
+      if (e is TeacherDetailsNotSavedException) {
+        await _loadTeacherData();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -157,6 +235,20 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
       appBar: AppBar(
         title: Text(_teacher?.name ?? 'Teacher Profile / استاد پروفائل'),
         actions: [
+          if (_teacher != null)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.badge_rounded),
+              tooltip: 'ID Card / شناختی کارڈ',
+              onSelected: (value) =>
+                  printTeacherIdCard(context, _teacher!,
+                      share: value == 'share'),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'print', child: Text('Print ID Card')),
+                PopupMenuItem(
+                    value: 'share', child: Text('Share ID Card')),
+              ],
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',
@@ -188,6 +280,65 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
             subtitle: '${teacher.designation} • ${teacher.department}',
             roleBadge: 'FACULTY / استاد محترم',
             icon: Icons.person_rounded,
+          ),
+          const SizedBox(height: 16),
+
+          // Phase 6a identity row: photo (initials fallback) plus
+          // photo/edit actions for admin/principal.
+          Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 2,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  PersonAvatar(
+                    name: teacher.name,
+                    photoPath: teacher.photoPath,
+                    radius: 32,
+                    backgroundColor: theme.primaryColor.withOpacity(0.12),
+                    foregroundColor: theme.primaryColor,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          teacher.name,
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${teacher.designation} • ${teacher.department}',
+                          style: TextStyle(
+                              color: Colors.grey.shade700, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_canManageStatus) ...[
+                    IconButton(
+                      icon: _isUploadingPhoto
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.photo_camera_rounded),
+                      tooltip: 'Change Photo / تصویر بدلیں',
+                      onPressed: _isUploadingPhoto ? null : _changePhoto,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_rounded),
+                      tooltip: 'Edit Teacher / ترمیم',
+                      onPressed: _showEditDialog,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -263,6 +414,38 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
                     'Joining Date',
                     '${teacher.joiningDate.day}/${teacher.joiningDate.month}/${teacher.joiningDate.year}',
                   ),
+                  // Phase 6a profile details. CNIC/salary/bank are
+                  // sensitive: admin/principal only.
+                  if ((teacher.address?.trim().isNotEmpty ?? false)) ...[
+                    const Divider(height: 20),
+                    _buildDetailRow(Icons.home_rounded, 'Address / پتہ',
+                        teacher.address!.trim()),
+                  ],
+                  if (_canManageStatus &&
+                      (teacher.cnic?.trim().isNotEmpty ?? false)) ...[
+                    const Divider(height: 20),
+                    _buildDetailRow(Icons.badge_rounded, 'CNIC / شناختی کارڈ',
+                        teacher.cnic!.trim()),
+                  ],
+                  if (_canManageStatus && teacher.salaryBasic != null) ...[
+                    const Divider(height: 20),
+                    _buildDetailRow(
+                        Icons.payments_rounded,
+                        'Basic Salary / بنیادی تنخواہ',
+                        formatPkr(teacher.salaryBasic!)),
+                  ],
+                  if (_canManageStatus &&
+                      (teacher.bankName?.trim().isNotEmpty ?? false)) ...[
+                    const Divider(height: 20),
+                    _buildDetailRow(Icons.account_balance_rounded,
+                        'Bank / بینک', teacher.bankName!.trim()),
+                  ],
+                  if (_canManageStatus &&
+                      (teacher.bankAccount?.trim().isNotEmpty ?? false)) ...[
+                    const Divider(height: 20),
+                    _buildDetailRow(Icons.numbers_rounded,
+                        'Bank Account / اکاؤنٹ', teacher.bankAccount!.trim()),
+                  ],
                 ],
               ),
             ),
@@ -364,9 +547,220 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
         const SizedBox(width: 14),
         Text(label,
             style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-        const Spacer(),
-        Text(value,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Phase 6a teacher edit form (admin/principal): core fields plus
+/// CNIC / salary / bank / address. Returns the edited model; the
+/// profile page saves it through the datasource.
+class _EditTeacherDialog extends StatefulWidget {
+  final Teacher teacher;
+
+  const _EditTeacherDialog({required this.teacher});
+
+  @override
+  State<_EditTeacherDialog> createState() => _EditTeacherDialogState();
+}
+
+class _EditTeacherDialogState extends State<_EditTeacherDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _employeeIdCtrl;
+  late final TextEditingController _designationCtrl;
+  late final TextEditingController _departmentCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _qualificationCtrl;
+  late final TextEditingController _cnicCtrl;
+  late final TextEditingController _salaryCtrl;
+  late final TextEditingController _bankNameCtrl;
+  late final TextEditingController _bankAccountCtrl;
+  late final TextEditingController _addressCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.teacher;
+    _nameCtrl = TextEditingController(text: t.name);
+    _employeeIdCtrl = TextEditingController(text: t.employeeId);
+    _designationCtrl = TextEditingController(text: t.designation);
+    _departmentCtrl = TextEditingController(text: t.department);
+    _phoneCtrl = TextEditingController(text: t.phone);
+    _qualificationCtrl = TextEditingController(text: t.qualification);
+    _cnicCtrl = TextEditingController(text: t.cnic ?? '');
+    _salaryCtrl = TextEditingController(
+        text: t.salaryBasic == null
+            ? ''
+            : t.salaryBasic!.toStringAsFixed(t.salaryBasic! % 1 == 0 ? 0 : 2));
+    _bankNameCtrl = TextEditingController(text: t.bankName ?? '');
+    _bankAccountCtrl = TextEditingController(text: t.bankAccount ?? '');
+    _addressCtrl = TextEditingController(text: t.address ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _employeeIdCtrl.dispose();
+    _designationCtrl.dispose();
+    _departmentCtrl.dispose();
+    _phoneCtrl.dispose();
+    _qualificationCtrl.dispose();
+    _cnicCtrl.dispose();
+    _salaryCtrl.dispose();
+    _bankNameCtrl.dispose();
+    _bankAccountCtrl.dispose();
+    _addressCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _optionalText(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final t = widget.teacher;
+    Navigator.of(context).pop(
+      TeacherModel(
+        id: t.id,
+        name: _nameCtrl.text.trim(),
+        employeeId: _employeeIdCtrl.text.trim(),
+        designation: _designationCtrl.text.trim(),
+        department: _departmentCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        qualification: _qualificationCtrl.text.trim(),
+        joiningDate: t.joiningDate,
+        status: t.status,
+        cnic: _optionalText(_cnicCtrl),
+        salaryBasic:
+            double.tryParse(_salaryCtrl.text.trim().replaceAll(',', '')),
+        bankName: _optionalText(_bankNameCtrl),
+        bankAccount: _optionalText(_bankAccountCtrl),
+        address: _optionalText(_addressCtrl),
+        photoPath: t.photoPath,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Teacher / استاد میں ترمیم'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Full name'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _employeeIdCtrl,
+                  decoration: const InputDecoration(labelText: 'Employee ID'),
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Employee ID'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _designationCtrl,
+                  decoration: const InputDecoration(labelText: 'Designation'),
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Designation'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _departmentCtrl,
+                  decoration: const InputDecoration(labelText: 'Department'),
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Department'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                  validator: (v) => pakistaniPhoneValidator(v),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _qualificationCtrl,
+                  decoration: const InputDecoration(labelText: 'Qualification'),
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Qualification'),
+                ),
+                const Divider(height: 24),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'More Details (optional) / مزید تفصیلات',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _cnicCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'CNIC / شناختی کارڈ نمبر'),
+                  validator: (v) => cnicValidator(v),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _salaryCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'Basic Salary / بنیادی تنخواہ (PKR)'),
+                  validator: (v) => optionalAmountValidator(v, label: 'salary'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _bankNameCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Bank Name / بینک'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _bankAccountCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Bank Account / بینک اکاؤنٹ'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _addressCtrl,
+                  decoration: const InputDecoration(labelText: 'Address / پتہ'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.save_rounded),
+          label: const Text('Save Changes'),
+          onPressed: _save,
+        ),
       ],
     );
   }

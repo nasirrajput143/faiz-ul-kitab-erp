@@ -7,6 +7,7 @@ import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
+import 'package:faiz_ul_kitab/features/finance_management/domain/entities/finance_depth.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_local_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/repositories/finance_repository_impl.dart';
@@ -42,6 +43,7 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
   final _formKey = GlobalKey<FormState>();
   final _voucherIdController = TextEditingController();
   final _amountController = TextEditingController();
+  PaymentMethod _method = PaymentMethod.cash;
 
   @override
   void dispose() {
@@ -72,7 +74,9 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
           content: Text(
             '$message\n\n${voucher.studentName} (${voucher.rollNumber})\n'
             'Paid: ${formatPkr(voucher.paidAmount)} of '
-            '${formatPkr(voucher.totalAmount)}',
+            '${formatPkr(voucher.payableAmount)}'
+            '${voucher.hasDiscount ? '\nDiscount: ${formatPkr(voucher.discountAmount)}' : ''}'
+            '${voucher.hasLateFine ? '\nLate fine: ${formatPkr(voucher.lateFineAmount)}' : ''}',
           ),
           actions: [
             TextButton.icon(
@@ -115,6 +119,7 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
             SubmitFeePaymentEvent(
               voucherId: _voucherIdController.text.trim(),
               amountPaid: amount,
+              method: _method,
             ),
           );
     }
@@ -168,6 +173,23 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
                   // (amount > remaining balance) is enforced in the
                   // datasource against the live voucher.
                   validator: (val) => feePaymentValidator(val),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<PaymentMethod>(
+                  initialValue: _method,
+                  decoration: const InputDecoration(
+                    labelText: 'Payment Method / ادائیگی کا طریقہ',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final method in PaymentMethod.values)
+                      DropdownMenuItem(
+                        value: method,
+                        child: Text(method.label),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _method = value ?? _method),
                 ),
                 const SizedBox(height: 28),
                 BlocBuilder<FinanceBloc, FinanceState>(

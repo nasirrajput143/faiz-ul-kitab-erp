@@ -20,22 +20,8 @@ class HifzRepositoryImpl implements HifzRepository {
     this.networkInfo,
   });
 
-  HifzRecordModel _toModel(HifzRecord record) => HifzRecordModel(
-        id: record.id,
-        studentId: record.studentId,
-        studentName: record.studentName,
-        rollNumber: record.rollNumber,
-        currentPara: record.currentPara,
-        sabaq: record.sabaq,
-        sabqi: record.sabqi,
-        manzil: record.manzil,
-        grade: record.grade,
-        recordDate: record.recordDate,
-        teacherRemarks: record.teacherRemarks,
-        isCompletedHafiz: record.isCompletedHafiz,
-        completionDate: record.completionDate,
-        totalParasCompleted: record.totalParasCompleted,
-      );
+  HifzRecordModel _toModel(HifzRecord record) =>
+      HifzRecordModel.fromRecord(record);
 
   @override
   Future<List<HifzRecord>> getHifzRecords() async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
 
 class StudentCardWidget extends StatelessWidget {
@@ -16,8 +17,6 @@ class StudentCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final initial =
-        student.fullName.isNotEmpty ? student.fullName[0].toUpperCase() : 'S';
     final isHifz = student.isHifzStudent ||
         student.gradeOrDepartment.toLowerCase().contains('hifz') ||
         student.gradeOrDepartment.contains('حفظ');
@@ -36,19 +35,15 @@ class StudentCardWidget extends StatelessWidget {
               // 1. Avatar with Status Dot
               Stack(
                 children: [
-                  CircleAvatar(
+                  PersonAvatar(
+                    name: student.fullName,
+                    photoPath: student.photoPath,
                     radius: 24,
                     backgroundColor: isHifz
                         ? AppColors.accent.withOpacity(0.2)
                         : theme.primaryColor.withOpacity(0.15),
-                    child: Text(
-                      initial,
-                      style: TextStyle(
-                        color: isHifz ? AppColors.accent : theme.primaryColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ),
+                    foregroundColor:
+                        isHifz ? AppColors.accent : theme.primaryColor,
                   ),
                   Positioned(
                     bottom: 0,

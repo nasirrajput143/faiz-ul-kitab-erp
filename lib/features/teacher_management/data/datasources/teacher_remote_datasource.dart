@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
+import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
 
@@ -12,6 +13,9 @@ abstract class TeacherRemoteDataSource {
 
   /// Sets `teachers.status` (e.g. 'Active' / 'Inactive').
   Future<void> updateTeacherStatus(String teacherId, String status);
+
+  /// Full edit of a teacher record (Phase 6a profile fields included).
+  Future<TeacherModel> updateTeacher(TeacherModel teacher);
 }
 
 /// Teachers backed by the real Supabase `teachers` table.
@@ -113,8 +117,62 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
   @override
   Future<void> addTeacher(TeacherModel teacher) async {
     await _ensureEmployeeIdAvailable(teacher.employeeId);
-    // PostgREST insert must throw on failure and never be silently swallowed.
-    await _client.from('teachers').insert(teacher.toSupabaseJson());
+    try {
+      // PostgREST insert must throw on failure and never be silently
+      // swallowed.
+      await _client.from('teachers').insert(teacher.toSupabaseJson());
+    } catch (e) {
+      if (!isPhase6SetupMissing(e)) rethrow;
+      // Phase 6a SQL not run yet: retry without the profile columns
+      // so onboarding still saves; notice if details were dropped.
+      final coreOnly = teacher.toSupabaseJson()
+        ..removeWhere((key, _) => teacherPhase6Columns.contains(key));
+      await _client.from('teachers').insert(coreOnly);
+      if (teacher.hasPhase6Details) {
+        throw const TeacherDetailsNotSavedException();
+      }
+    }
+  }
+
+  @override
+  Future<TeacherModel> updateTeacher(TeacherModel teacher) async {
+    await _ensureEmployeeIdAvailable(
+      teacher.employeeId,
+      excludeTeacherId: teacher.id,
+    );
+    final payload = <String, dynamic>{
+      'name': teacher.name,
+      'employee_id': teacher.employeeId,
+      'designation': teacher.designation,
+      'department': teacher.department,
+      'phone': teacher.phone,
+      'qualification': teacher.qualification,
+      'status': teacher.status,
+      ...teacher.phase6Json(),
+    };
+    try {
+      final data = await _client
+          .from('teachers')
+          .update(payload)
+          .eq('id', teacher.id)
+          .select()
+          .single();
+      return TeacherModel.fromJson(Map<String, dynamic>.from(data));
+    } catch (e) {
+      if (!isPhase6SetupMissing(e)) rethrow;
+      final coreOnly = Map<String, dynamic>.from(payload)
+        ..removeWhere((key, _) => teacherPhase6Columns.contains(key));
+      final data = await _client
+          .from('teachers')
+          .update(coreOnly)
+          .eq('id', teacher.id)
+          .select()
+          .single();
+      if (teacher.hasPhase6Details) {
+        throw const TeacherDetailsNotSavedException();
+      }
+      return TeacherModel.fromJson(Map<String, dynamic>.from(data));
+    }
   }
 
   @override
@@ -148,4 +206,22 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
           'Teacher status was not updated. You may not have permission to change it.');
     }
   }
+}
+
+/// The teacher record saved, but Phase 6a profile details could not
+/// be stored because supabase/phase6a_structure.sql has not run yet.
+class TeacherDetailsNotSavedException extends UserFacingException {
+  const TeacherDetailsNotSavedException()
+      : super(
+          urduMessage: 'استاد کا ریکارڈ محفوظ ہو گیا ہے، مگر اضافی تفصیلات '
+              '(شناختی کارڈ، تنخواہ، بینک وغیرہ) محفوظ نہیں ہو سکیں۔ '
+              'براہ کرم منتظم سے کہیں کہ Supabase SQL Editor میں '
+              'supabase/phase6a_structure.sql فائل چلائیں، پھر یہ '
+              'تفصیلات دوبارہ درج کریں۔',
+          englishMessage: 'The teacher record was saved, but the extra profile '
+              'details (CNIC, salary, bank, etc.) could not be stored. '
+              'Please ask the administrator to run '
+              'supabase/phase6a_structure.sql in the Supabase SQL '
+              'Editor, then enter those details again.',
+        );
 }
