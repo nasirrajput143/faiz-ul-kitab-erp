@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
@@ -99,6 +101,37 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
         );
   }
 
+  /// Exports the selected month's attendance records (respecting the
+  /// current type/department filters) as CSV via the share sheet.
+  Future<void> _exportMonthCsv() async {
+    final start = DateTime(_selectedDate.year, _selectedDate.month, 1);
+    final end = DateTime(_selectedDate.year, _selectedDate.month + 1, 0);
+    try {
+      final records =
+          await AttendanceRemoteDataSourceImpl().getAttendanceHistory(
+        type: _selectedType,
+        department: _selectedDepartment == 'ALL' ? null : _selectedDepartment,
+        startDate: start,
+        endDate: end,
+      );
+      if (!mounted) return;
+      await exportCsvWithFeedback(
+        context,
+        filename: exportCsvFilename('attendance'),
+        content: attendanceToCsv(records),
+        rowCount: records.length,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Export failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   void _onTypeChanged(String type) {
     if (_selectedType == type) return;
     setState(() {
@@ -134,6 +167,10 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
       appBar: AppBar(
         title: const Text('Attendance Summary / حاضری رپورٹ'),
         actions: [
+          CsvExportButton(
+            tooltip: 'Export this month (CSV)',
+            onPressed: _exportMonthCsv,
+          ),
           IconButton(
             tooltip: 'Select Date / تاریخ تبدیل کریں',
             icon: const Icon(Icons.calendar_month_rounded),

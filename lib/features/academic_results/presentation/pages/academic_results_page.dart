@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
+import 'package:faiz_ul_kitab/core/export/report_card_pdf.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
@@ -135,6 +137,36 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
       appBar: AppBar(
         title: const Text('Academic Results / امتحانی نتائج'),
         actions: [
+          if (_results.isNotEmpty)
+            PrintShareMenu(
+              tooltip: 'Print / share report card',
+              onPrint: () => printReportCard(
+                context,
+                ReportCardStudent(
+                  name: _displayName.isNotEmpty
+                      ? _displayName
+                      : _results.first.studentName,
+                  rollNumber: _displayRoll.isNotEmpty
+                      ? _displayRoll
+                      : _results.first.rollNumber,
+                  department: _results.first.department,
+                ),
+                _results,
+              ),
+              onShare: () => shareReportCard(
+                context,
+                ReportCardStudent(
+                  name: _displayName.isNotEmpty
+                      ? _displayName
+                      : _results.first.studentName,
+                  rollNumber: _displayRoll.isNotEmpty
+                      ? _displayRoll
+                      : _results.first.rollNumber,
+                  department: _results.first.department,
+                ),
+                _results,
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadResults,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
@@ -194,6 +196,37 @@ class FeeVoucherListView extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Fee Vouchers / فیس واؤچرز'),
             actions: [
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.file_download_rounded),
+                tooltip: 'Export CSV',
+                onSelected: (value) {
+                  final state = context.read<FinanceBloc>().state;
+                  final vouchers = state is FinanceOverviewLoaded
+                      ? state.vouchers
+                      : const <FeeVoucher>[];
+                  final duesOnly = value == 'dues';
+                  final exported = duesOnly
+                      ? vouchers.where((v) => v.remainingAmount > 0).toList()
+                      : vouchers;
+                  exportCsvWithFeedback(
+                    context,
+                    filename: exportCsvFilename(
+                        duesOnly ? 'fee_dues' : 'fee_vouchers'),
+                    content: feeVouchersToCsv(vouchers, duesOnly: duesOnly),
+                    rowCount: exported.length,
+                  );
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'all',
+                    child: Text('Export all vouchers (CSV)'),
+                  ),
+                  PopupMenuItem(
+                    value: 'dues',
+                    child: Text('Export dues only (CSV)'),
+                  ),
+                ],
+              ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Refresh / تروتازہ کریں',
@@ -387,24 +420,10 @@ class FeeVoucherListView extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                  ),
-                                  icon:
-                                      const Icon(Icons.print_rounded, size: 16),
-                                  label: const Text('Preview'),
-                                  onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            'Generating official voucher preview for ${v.rollNumber}...'),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                  },
+                                PrintShareMenu(
+                                  tooltip: 'Print / share receipt',
+                                  onPrint: () => printFeeReceipt(context, v),
+                                  onShare: () => shareFeeReceipt(context, v),
                                 ),
                               ],
                             ),

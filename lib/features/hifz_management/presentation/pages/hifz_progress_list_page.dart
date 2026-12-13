@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
@@ -9,6 +11,7 @@ import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_local_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/repositories/hifz_repository_impl.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/domain/entities/hifz_record.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_bloc.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_event.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_state.dart';
@@ -124,6 +127,21 @@ class _HifzProgressListViewState extends State<HifzProgressListView> {
                       : 'Hifz-ul-Quran Management / شعبہ حفظ',
         ),
         actions: [
+          CsvExportButton(
+            tooltip: 'Export hifz records (CSV)',
+            onPressed: () {
+              final state = context.read<HifzBloc>().state;
+              final records = state is HifzRecordsLoaded
+                  ? state.records
+                  : const <HifzRecord>[];
+              exportCsvWithFeedback(
+                context,
+                filename: exportCsvFilename('hifz_records'),
+                content: hifzRecordsToCsv(records),
+                rowCount: records.length,
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',

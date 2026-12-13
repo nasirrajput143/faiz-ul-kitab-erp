@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
@@ -47,6 +48,62 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
     super.dispose();
   }
 
+  /// After a successful payment, fetch the updated voucher (matched by
+  /// the entered voucher ID or roll number) and offer to print/share its
+  /// receipt. Any lookup failure falls back to the plain success flow.
+  Future<void> _onPaymentSuccess(String message) async {
+    final key = _voucherIdController.text.trim();
+    try {
+      final vouchers = await FinanceRemoteDataSourceImpl().getFeeVouchers();
+      final matches = vouchers
+          .where((v) => v.id == key || v.rollNumber == key)
+          .toList()
+        ..sort((a, b) =>
+            (b.paymentDate ?? b.dueDate).compareTo(a.paymentDate ?? a.dueDate));
+      if (!mounted) return;
+      if (matches.isEmpty) throw StateError('Voucher not found');
+      final voucher = matches.first;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Payment Recorded / ادائیگی درج ہو گئی'),
+          content: Text(
+            '$message\n\n${voucher.studentName} (${voucher.rollNumber})\n'
+            'Paid: PKR ${voucher.paidAmount.toStringAsFixed(0)} of '
+            'PKR ${voucher.totalAmount.toStringAsFixed(0)}',
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => shareFeeReceipt(dialogContext, voucher),
+              icon: const Icon(Icons.share_rounded),
+              label: const Text('Share Receipt'),
+            ),
+            TextButton.icon(
+              onPressed: () => printFeeReceipt(dialogContext, voucher),
+              icon: const Icon(Icons.print_rounded),
+              label: const Text('Print Receipt'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.green),
+      );
+    }
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.goNamed(RouteNames.financeOverview);
+    }
+  }
+
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
       final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
@@ -68,17 +125,7 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
       body: BlocListener<FinanceBloc, FinanceState>(
         listener: (context, state) {
           if (state is FeePaymentSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.green,
-              ),
-            );
-            if (Navigator.of(context).canPop()) {
-              context.pop();
-            } else {
-              context.goNamed(RouteNames.financeOverview);
-            }
+            _onPaymentSuccess(state.message);
           } else if (state is FinanceError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

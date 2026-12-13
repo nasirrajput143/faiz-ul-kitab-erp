@@ -73,10 +73,12 @@ class HifzRecordModel extends HifzRecord {
   /// Payload for the Supabase `hifz_records` table.
   ///
   /// `id` and `student_id` are uuid columns, so UI-generated placeholder
-  /// values are omitted. The table has no teacher_remarks /
-  /// is_completed_hafiz / completion_date / total_paras_completed columns,
-  /// so those entity fields are never sent. `record_date` is a `date`
-  /// column, sent as `yyyy-MM-dd` only.
+  /// values are omitted. Phase 3 adds the `teacher_remarks` column
+  /// (supabase/phase3_parent_links.sql), so remarks are now sent; the
+  /// datasource retries without them if the column is missing. The
+  /// table still has no is_completed_hafiz / completion_date /
+  /// total_paras_completed columns, so those fields are never sent.
+  /// `record_date` is a `date` column, sent as `yyyy-MM-dd` only.
   Map<String, dynamic> toSupabaseJson() {
     final map = <String, dynamic>{
       'student_name': studentName,
@@ -87,6 +89,7 @@ class HifzRecordModel extends HifzRecord {
       'manzil': manzil,
       'grade': grade.name,
       'record_date': _dateOnly(recordDate),
+      'teacher_remarks': teacherRemarks,
     };
     if (isUuidValue(id)) {
       map['id'] = id;

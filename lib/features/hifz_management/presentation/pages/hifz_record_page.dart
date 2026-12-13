@@ -143,6 +143,9 @@ class _HifzRecordViewState extends State<HifzRecordView> {
               SnackBar(
                 content: Text(state.message),
                 backgroundColor: Colors.green,
+                // The Phase 3 remarks notice is longer; keep it readable.
+                duration: Duration(
+                    seconds: state.message.contains('phase3') ? 10 : 4),
               ),
             );
             if (Navigator.of(context).canPop()) {

@@ -29,7 +29,9 @@ void main() {
   });
 
   group('toSupabaseJson payload shaping', () {
-    test('omits non-uuid ids and columns the live table does not have', () {
+    test(
+        'omits non-uuid ids and absent columns; sends teacher_remarks (Phase 3)',
+        () {
       final record = HifzRecordModel(
         id: 'hz_1',
         studentId: 'st_101',
@@ -50,7 +52,7 @@ void main() {
 
       expect(json.containsKey('id'), isFalse);
       expect(json.containsKey('student_id'), isFalse);
-      expect(json.containsKey('teacher_remarks'), isFalse);
+      expect(json['teacher_remarks'], equals('Good.'));
       expect(json.containsKey('is_completed_hafiz'), isFalse);
       expect(json.containsKey('completion_date'), isFalse);
       expect(json.containsKey('total_paras_completed'), isFalse);

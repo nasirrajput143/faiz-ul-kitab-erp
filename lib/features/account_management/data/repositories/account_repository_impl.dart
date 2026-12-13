@@ -1,5 +1,6 @@
 import 'package:faiz_ul_kitab/features/account_management/data/datasources/account_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/account_management/domain/entities/account_management.dart';
+import 'package:faiz_ul_kitab/features/account_management/domain/entities/parent_link.dart';
 import 'package:faiz_ul_kitab/features/account_management/domain/repositories/account_repository.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 
@@ -18,6 +19,7 @@ class AccountRepositoryImpl implements AccountRepository {
     required UserRole role,
     String? linkStudentId,
     String? linkTeacherId,
+    List<String> linkStudentIds = const [],
   }) {
     return remoteDataSource.createAccount(
       fullName: fullName,
@@ -26,6 +28,7 @@ class AccountRepositoryImpl implements AccountRepository {
       role: role,
       linkStudentId: linkStudentId,
       linkTeacherId: linkTeacherId,
+      linkStudentIds: linkStudentIds,
     );
   }
 
@@ -40,4 +43,32 @@ class AccountRepositoryImpl implements AccountRepository {
   @override
   Future<List<LinkableTeacher>> listLinkableTeachers() =>
       remoteDataSource.listLinkableTeachers();
+
+  @override
+  Future<List<ParentLink>> listParentLinks() =>
+      remoteDataSource.listParentLinks();
+
+  @override
+  Future<int> addParentLinks({
+    required String parentUserId,
+    required List<String> studentIds,
+  }) =>
+      remoteDataSource.addParentLinks(
+          parentUserId: parentUserId, studentIds: studentIds);
+
+  @override
+  Future<void> removeParentLink({
+    required String parentUserId,
+    required String studentId,
+  }) =>
+      remoteDataSource.removeParentLink(
+          parentUserId: parentUserId, studentId: studentId);
+
+  @override
+  Future<void> clearLegacyParentLink({
+    required String parentUserId,
+    required String studentId,
+  }) =>
+      remoteDataSource.clearLegacyParentLink(
+          parentUserId: parentUserId, studentId: studentId);
 }

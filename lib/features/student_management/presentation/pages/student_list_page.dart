@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_local_datasource.dart';
@@ -119,6 +121,20 @@ class _StudentListViewState extends State<StudentListView> {
                                   : 'Student Management / طلبہ ڈائریکٹری',
         ),
         actions: [
+          CsvExportButton(
+            tooltip: 'Export students (CSV)',
+            onPressed: () {
+              final state = context.read<StudentBloc>().state;
+              final students =
+                  state is StudentLoaded ? state.students : const <Student>[];
+              exportCsvWithFeedback(
+                context,
+                filename: exportCsvFilename('students'),
+                content: studentsToCsv(students),
+                rowCount: students.length,
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',

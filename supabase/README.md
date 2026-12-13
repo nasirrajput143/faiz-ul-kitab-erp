@@ -73,3 +73,49 @@ Limits to know:
 - **Partial failure:** if the profile insert or link update fails after
   the auth user was created, the app shows the new user id; add/fix the
   `profiles` row (or the record's `user_id`) manually in the dashboard.
+
+## Phase 3 — parent multi-child links + Hifz remarks (one SQL file)
+
+Run **`phase3_parent_links.sql`** in the SQL Editor, after both Phase 1
+files (Phase 2 needed no SQL). It is idempotent: running it twice is
+safe and never duplicates links.
+
+What it does:
+
+1. Creates **`parent_links`** (one row per parent login + child), so a
+   parent account can be linked to **many children** (siblings), and a
+   child can be linked to more than one parent login. The old single
+   slot `students.user_id` is no longer used for parents — it stays the
+   student's own login link, so linking a parent no longer replaces a
+   child's student login.
+2. Adds the `is_parent_of_student(...)` helper and extends exactly six
+   SELECT policies (`students`, `fee_vouchers`, `attendance_records`,
+   `exam_results`, `hifz_records`, `student_diaries`) with
+   parent-via-`parent_links` read access. Every existing staff rule is
+   preserved; parents remain read-only and see only linked children.
+   Attendance links through `person_id` (the student id), never roll
+   number, so same-roll children cannot leak into each other's portal.
+3. Adds **`hifz_records.teacher_remarks`** so Ustad remarks are stored.
+4. Ends with three read-only verification queries (table exists, the
+   10 relevant policies, the new column) — share the results for
+   confirmation. An optional, commented-out backfill in Section 5
+   copies existing `students.user_id` parent links into `parent_links`.
+
+In the app:
+
+- **Settings → User Accounts:** creating a *parent* account now offers
+  a checkbox list — tick all siblings. Existing parent accounts show
+  their linked children as chips; use **Add Child** to link more, or
+  the unlink icon on a chip to remove one. Pre-Phase-3 links
+  (`students.user_id`) show as "old link" chips and can be unlinked
+  there too.
+- **Parent portal:** children load from `parent_links` with the
+  existing child switcher. If a parent has no links yet (or the SQL
+  has not run), it falls back to the legacy `students.user_id` link,
+  so existing parents keep working.
+- **Before the SQL is run:** the app degrades gracefully. User
+  Accounts shows a setup banner; creating a parent *with* children
+  selected is refused **before** any login is created, with a message
+  naming this SQL file (no half-created account); creating a parent
+  without children still works. Hifz records still save — only the
+  remarks are dropped, with a notice naming this SQL file.

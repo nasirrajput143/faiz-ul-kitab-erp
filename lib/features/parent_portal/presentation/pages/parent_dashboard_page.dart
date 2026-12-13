@@ -8,7 +8,7 @@ import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
-import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/parent_portal/data/parent_children_datasource.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/datasources/hifz_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/data/models/hifz_record_model.dart';
@@ -31,13 +31,18 @@ class ParentDashboardPage extends StatefulWidget {
 }
 
 class _ParentDashboardPageState extends State<ParentDashboardPage> {
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final ParentChildrenDataSource _childrenDataSource =
+      ParentChildrenDataSourceImpl();
   final HifzRemoteDataSource _hifzDataSource = HifzRemoteDataSourceImpl();
-  final FinanceRemoteDataSource _financeDataSource = FinanceRemoteDataSourceImpl();
-  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
+  final FinanceRemoteDataSource _financeDataSource =
+      FinanceRemoteDataSourceImpl();
+  final ResultsRemoteDataSource _resultsDataSource =
+      ResultsRemoteDataSourceImpl();
   final DiaryRemoteDataSource _diaryDataSource = DiaryRemoteDataSourceImpl();
-  final TimetableRemoteDataSource _timetableDataSource = TimetableRemoteDataSourceImpl();
-  final NoticesRemoteDataSource _noticesDataSource = NoticesRemoteDataSourceImpl();
+  final TimetableRemoteDataSource _timetableDataSource =
+      TimetableRemoteDataSourceImpl();
+  final NoticesRemoteDataSource _noticesDataSource =
+      NoticesRemoteDataSourceImpl();
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -65,35 +70,27 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
 
     try {
       final authState = context.read<AuthBloc>().state;
-      String parentEmail = '';
+      final parentUserId =
+          authState is AuthenticatedState ? authState.user.id : '';
 
-      if (authState is AuthenticatedState) {
-        parentEmail = authState.user.email;
+      // Phase 3: children come from parent_links (many siblings per
+      // parent), falling back to the legacy students.user_id link when
+      // there are no links or the Phase 3 SQL has not run yet. The old
+      // email/father-name guessing is gone: a parent only ever sees
+      // children the office actually linked to their account, and RLS
+      // enforces the same rule in the database.
+      final children =
+          await _childrenDataSource.getChildrenForParent(parentUserId);
+      final notices =
+          await _noticesDataSource.getNoticesForRole(role: 'parent');
+
+      _linkedChildren = children;
+      _notices = notices;
+      if (_selectedChildIndex >= children.length) {
+        _selectedChildIndex = 0;
       }
-
-      final allStudents = await _studentDataSource.getStudents();
-      List<StudentModel> children = [];
-
-      final normalizedEmail = parentEmail.toLowerCase();
-      if (normalizedEmail.contains('tariq')) {
-        children = allStudents.where((s) => s.fatherName.toLowerCase().contains('tariq')).toList();
-      } else if (normalizedEmail.contains('ghani')) {
-        children = allStudents.where((s) => s.fatherName.toLowerCase().contains('ghani')).toList();
-      } else if (normalizedEmail.contains('bilal')) {
-        children = allStudents.where((s) => s.fatherName.toLowerCase().contains('bilal')).toList();
-      } else {
-        children = allStudents.take(2).toList();
-      }
-
-      final notices = await _noticesDataSource.getNoticesForRole(role: 'parent');
-
       if (children.isNotEmpty) {
-        _linkedChildren = children;
-        _notices = notices;
         await _loadChildDetails(children[_selectedChildIndex]);
-      } else {
-        _linkedChildren = [];
-        _notices = notices;
       }
 
       if (mounted) {
@@ -112,12 +109,28 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
   }
 
   Future<void> _loadChildDetails(StudentModel child) async {
+    // Clear the previous child's sections first so a switch never
+    // shows one child's data under another child's name.
+    if (mounted) {
+      setState(() {
+        _currentChildHifz = null;
+        _currentChildFee = null;
+        _currentChildResults = [];
+        _currentChildDiaries = [];
+        _currentChildSchedule = [];
+      });
+    }
     try {
-      final hifzRecords = await _hifzDataSource.getHifzRecordsForStudent(child.rollNumber);
-      final vouchers = await _financeDataSource.getVouchersForStudent(child.rollNumber);
-      final results = await _resultsDataSource.getResultsForStudent(child.rollNumber);
-      final diaries = await _diaryDataSource.getDiaryForStudent(child.rollNumber);
-      final schedule = await _timetableDataSource.getTimetableForDepartment(child.gradeOrDepartment);
+      final hifzRecords =
+          await _hifzDataSource.getHifzRecordsForStudent(child.rollNumber);
+      final vouchers =
+          await _financeDataSource.getVouchersForStudent(child.rollNumber);
+      final results =
+          await _resultsDataSource.getResultsForStudent(child.rollNumber);
+      final diaries =
+          await _diaryDataSource.getDiaryForStudent(child.rollNumber);
+      final schedule = await _timetableDataSource
+          .getTimetableForDepartment(child.gradeOrDepartment);
 
       if (mounted) {
         setState(() {
@@ -132,7 +145,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
   }
 
   void _onSelectChild(int index) {
-    if (index >= 0 && index < _linkedChildren.length && index != _selectedChildIndex) {
+    if (index >= 0 &&
+        index < _linkedChildren.length &&
+        index != _selectedChildIndex) {
       setState(() {
         _selectedChildIndex = index;
       });
@@ -182,7 +197,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
       totalObt += r.obtainedMarks;
     }
     final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 92.0;
-    final overallGrade = overallPct >= 90 ? 'A+' : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C'));
+    final overallGrade = overallPct >= 90
+        ? 'A+'
+        : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C'));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -192,7 +209,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
           // Parent Hero Header
           PortalHeroHeader(
             title: 'Welcome, ${selectedChild.fatherName}',
-            subtitle: 'Family & Academic Overview • ${_linkedChildren.length} Linked Children',
+            subtitle:
+                'Family & Academic Overview • ${_linkedChildren.length} Linked Children',
             roleBadge: 'PARENT PORTAL / والدین',
             icon: Icons.family_restroom_rounded,
           ),
@@ -219,7 +237,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                   padding: const EdgeInsets.only(right: 12.0),
                   child: ChoiceChip(
                     avatar: CircleAvatar(
-                      backgroundColor: isSelected ? Colors.white : AppColors.primary,
+                      backgroundColor:
+                          isSelected ? Colors.white : AppColors.primary,
                       child: Text(
                         child.fullName.isNotEmpty ? child.fullName[0] : 'S',
                         style: TextStyle(
@@ -244,7 +263,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                           'Roll # ${child.rollNumber}',
                           style: TextStyle(
                             fontSize: 10,
-                            color: isSelected ? Colors.white70 : Colors.grey.shade600,
+                            color: isSelected
+                                ? Colors.white70
+                                : Colors.grey.shade600,
                           ),
                         ),
                       ],
@@ -252,7 +273,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                     selected: isSelected,
                     selectedColor: AppColors.primary,
                     backgroundColor: Colors.grey.shade100,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     onSelected: (_) => _onSelectChild(index),
                   ),
                 );
@@ -264,7 +286,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
 
           // Selected Child Profile Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -273,7 +296,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                   CircleAvatar(
                     radius: 28,
                     backgroundColor: AppColors.primary.withOpacity(0.12),
-                    child: const Icon(Icons.school_rounded, color: AppColors.primary, size: 28),
+                    child: const Icon(Icons.school_rounded,
+                        color: AppColors.primary, size: 28),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -282,16 +306,19 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                       children: [
                         Text(
                           selectedChild.fullName,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Roll No: ${selectedChild.rollNumber} • ${selectedChild.gradeOrDepartment}',
-                          style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                          style: TextStyle(
+                              color: Colors.grey.shade700, fontSize: 12),
                         ),
                         Text(
                           'Guardian: ${selectedChild.fatherName} (${selectedChild.guardianPhone})',
-                          style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                          style: TextStyle(
+                              color: Colors.grey.shade600, fontSize: 11),
                         ),
                       ],
                     ),
@@ -351,7 +378,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                     context,
                     title: 'Fee Status',
                     value: fee?.status.name.toUpperCase() ?? 'PAID',
-                    subtitle: fee != null ? 'PKR ${fee.totalAmount.toInt()}' : 'Verified',
+                    subtitle: fee != null
+                        ? 'PKR ${fee.totalAmount.toInt()}'
+                        : 'Verified',
                     icon: Icons.receipt_long_rounded,
                     color: AppColors.accent,
                   ),
@@ -421,7 +450,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                 urduLabel: 'نوٹس و اعلانات',
                 icon: Icons.campaign_rounded,
                 color: Colors.orange,
-                badgeText: _notices.isNotEmpty ? '${_notices.length} New' : null,
+                badgeText:
+                    _notices.isNotEmpty ? '${_notices.length} New' : null,
                 onTap: () => context.pushNamed(RouteNames.notices),
               ),
               ShortcutItem(
@@ -439,7 +469,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
 
           // Today's Diary & Homework Preview for Selected Child
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -457,17 +488,20 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                               color: Colors.indigo.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.menu_book_rounded, color: Colors.indigo, size: 20),
+                            child: const Icon(Icons.menu_book_rounded,
+                                color: Colors.indigo, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Text(
                             'Today\'s Homework & Diary (${selectedChild.fullName})',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                       TextButton(
-                        onPressed: () => context.pushNamed(RouteNames.studentDiary),
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.studentDiary),
                         child: const Text('View All'),
                       ),
                     ],
@@ -488,8 +522,14 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(d.subject, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                Text('Teacher: ${d.teacherName}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                                Text(d.subject,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14)),
+                                Text('Teacher: ${d.teacherName}',
+                                    style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 11)),
                               ],
                             ),
                             const SizedBox(height: 4),
@@ -500,7 +540,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                                 color: Colors.amber.shade50,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Text('HW: ${d.homework}', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                              child: Text('HW: ${d.homework}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.black87)),
                             ),
                           ],
                         ),
@@ -516,7 +558,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
           // Daily Sabaq & Teacher Evaluation Feed
           if (hifz != null)
             Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               elevation: 1.5,
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -530,18 +573,26 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                       ),
                     ),
                     const Divider(height: 24),
-                    _buildFeedRow('Sabaq (New Lesson)', hifz.sabaq, Icons.menu_book_rounded, AppColors.primary),
+                    _buildFeedRow('Sabaq (New Lesson)', hifz.sabaq,
+                        Icons.menu_book_rounded, AppColors.primary),
                     const SizedBox(height: 12),
-                    _buildFeedRow('Sabqi (Recent Revision)', hifz.sabqi, Icons.history_edu_rounded, Colors.teal),
+                    _buildFeedRow('Sabqi (Recent Revision)', hifz.sabqi,
+                        Icons.history_edu_rounded, Colors.teal),
                     const SizedBox(height: 12),
-                    _buildFeedRow('Manzil (Old Revision)', hifz.manzil, Icons.menu_book_sharp, Colors.amber.shade800),
+                    _buildFeedRow('Manzil (Old Revision)', hifz.manzil,
+                        Icons.menu_book_sharp, Colors.amber.shade800),
                     const SizedBox(height: 12),
-                    _buildFeedRow('Evaluation Grade', hifz.grade.name.toUpperCase(), Icons.workspace_premium_rounded, Colors.purple),
+                    _buildFeedRow(
+                        'Evaluation Grade',
+                        hifz.grade.name.toUpperCase(),
+                        Icons.workspace_premium_rounded,
+                        Colors.purple),
                     const Divider(height: 24),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.comment_bank_rounded, size: 20, color: Colors.blue),
+                        const Icon(Icons.comment_bank_rounded,
+                            size: 20, color: Colors.blue),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -549,12 +600,16 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                             children: [
                               const Text(
                                 'Ustad Remarks:',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 hifz.teacherRemarks,
-                                style: TextStyle(color: Colors.grey.shade800, fontSize: 13, fontStyle: FontStyle.italic),
+                                style: TextStyle(
+                                    color: Colors.grey.shade800,
+                                    fontSize: 13,
+                                    fontStyle: FontStyle.italic),
                               ),
                             ],
                           ),
@@ -570,7 +625,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
 
           // Today's Timetable Preview
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -588,17 +644,20 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                               color: Colors.blue.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.schedule_rounded, color: Colors.blue, size: 20),
+                            child: const Icon(Icons.schedule_rounded,
+                                color: Colors.blue, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Text(
                             'Class Timetable (${selectedChild.gradeOrDepartment})',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                       TextButton(
-                        onPressed: () => context.pushNamed(RouteNames.timetableSchedule),
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.timetableSchedule),
                         child: const Text('Full Schedule'),
                       ),
                     ],
@@ -612,7 +671,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                       runSpacing: 10,
                       children: _currentChildSchedule.take(3).map((item) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.blue.shade50,
                             borderRadius: BorderRadius.circular(10),
@@ -621,9 +681,18 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(item.subject, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.blue)),
-                              Text('${item.startTime} - ${item.endTime}', style: const TextStyle(fontSize: 11, color: Colors.black87)),
-                              Text(item.teacherName, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                              Text(item.subject,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.blue)),
+                              Text('${item.startTime} - ${item.endTime}',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.black87)),
+                              Text(item.teacherName,
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey.shade600)),
                             ],
                           ),
                         );
@@ -639,7 +708,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
           // High Priority Notices Banner
           if (_notices.isNotEmpty)
             Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               color: Colors.orange.shade50,
               elevation: 1,
               child: Padding(
@@ -649,25 +719,31 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.campaign_rounded, color: Colors.orange, size: 22),
+                        const Icon(Icons.campaign_rounded,
+                            color: Colors.orange, size: 22),
                         const SizedBox(width: 8),
                         Text(
                           'Madrasa Notice for Parents / والدین کے لیے اہم اطلاع',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.orange.shade900),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.orange.shade900),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
                       _notices.first.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _notices.first.content,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.black87),
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.black87),
                     ),
                   ],
                 ),
@@ -687,16 +763,23 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.family_restroom_rounded, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.family_restroom_rounded,
+                size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
               'No Children Linked',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               'There are no student profiles associated with your parent account. Please contact the madrasa administration.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),

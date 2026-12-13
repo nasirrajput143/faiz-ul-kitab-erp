@@ -8,6 +8,7 @@ import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/features/account_management/data/datasources/account_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/account_management/data/repositories/account_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/account_management/domain/entities/account_management.dart';
+import 'package:faiz_ul_kitab/features/account_management/domain/entities/parent_link.dart';
 import 'package:faiz_ul_kitab/features/account_management/domain/repositories/account_repository.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -49,6 +50,9 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
 
   UserRole _role = UserRole.teacher;
   String? _linkRecordId;
+
+  /// Phase 3: children selected for a new parent account (many allowed).
+  final Set<String> _selectedChildIds = {};
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   bool _isLoadingData = false;
@@ -58,6 +62,15 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
   List<LinkableStudent> _students = [];
   List<LinkableTeacher> _teachers = [];
 
+  /// Phase 3 parent_links rows; empty + [_parentLinksMissing] when the
+  /// Phase 3 SQL has not been run yet (page still works for the rest).
+  List<ParentLink> _parentLinks = [];
+  bool _parentLinksMissing = false;
+  String? _parentLinksError;
+
+  /// Profile id whose link add/remove action is in flight.
+  String? _linkBusyProfileId;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -66,9 +79,21 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
     super.dispose();
   }
 
-  bool get _linksToStudent =>
-      _role == UserRole.student || _role == UserRole.parent;
+  bool get _linksToStudent => _role == UserRole.student;
+  bool get _isParentRole => _role == UserRole.parent;
   bool get _linksToTeacher => _role == UserRole.teacher;
+
+  List<ParentLink> _linksFor(String parentUserId) =>
+      _parentLinks.where((l) => l.parentUserId == parentUserId).toList();
+
+  /// Pre-Phase-3 link: a student record whose user_id is this parent
+  /// and which has no parent_links row yet.
+  List<LinkableStudent> _legacyChildrenFor(AccountProfile profile) {
+    final linkedIds = _linksFor(profile.id).map((l) => l.studentId).toSet();
+    return _students
+        .where((st) => st.userId == profile.id && !linkedIds.contains(st.id))
+        .toList();
+  }
 
   Future<void> _loadData() async {
     setState(() {
@@ -79,11 +104,30 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
       final profiles = await _repository.listProfiles();
       final students = await _repository.listLinkableStudents();
       final teachers = await _repository.listLinkableTeachers();
+      // Parent links load separately: a missing Phase 3 table must not
+      // break the rest of the page, it only disables multi-child links.
+      var parentLinks = <ParentLink>[];
+      var parentLinksMissing = false;
+      String? parentLinksError;
+      try {
+        parentLinks = await _repository.listParentLinks();
+      } on AccountManagementException catch (e) {
+        if (e.isParentLinksTableMissing) {
+          parentLinksMissing = true;
+        } else {
+          parentLinksError = e.message;
+        }
+      } catch (e) {
+        parentLinksError = e.toString();
+      }
       if (mounted) {
         setState(() {
           _profiles = profiles;
           _students = students;
           _teachers = teachers;
+          _parentLinks = parentLinks;
+          _parentLinksMissing = parentLinksMissing;
+          _parentLinksError = parentLinksError;
           _isLoadingData = false;
         });
       }
@@ -108,21 +152,30 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
         role: _role,
         linkStudentId: _linksToStudent ? _linkRecordId : null,
         linkTeacherId: _linksToTeacher ? _linkRecordId : null,
+        linkStudentIds: _isParentRole ? _selectedChildIds.toList() : const [],
       );
       if (!mounted) return;
+      final childrenNote = result.linkedChildrenCount > 0
+          ? ' Linked to ${result.linkedChildrenCount} '
+              '${result.linkedChildrenCount == 1 ? 'child' : 'children'}.'
+          : '';
       final message = result.confirmationPending
           ? 'Account created for ${_emailController.text.trim()}. Email '
               'confirmation is pending: the user must confirm their email '
-              'before signing in.'
+              'before signing in.$childrenNote'
           : 'Account created for ${_emailController.text.trim()} '
-              '(${_role.name}). Share the temporary password with the user.';
+              '(${_role.name}). Share the temporary password with the '
+              'user.$childrenNote';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message), backgroundColor: Colors.green),
       );
       _nameController.clear();
       _emailController.clear();
       _passwordController.clear();
-      setState(() => _linkRecordId = null);
+      setState(() {
+        _linkRecordId = null;
+        _selectedChildIds.clear();
+      });
       await _loadData();
     } catch (e) {
       if (mounted) {
@@ -205,6 +258,11 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                             icon: Icons.manage_accounts_rounded,
                           ),
                           const SizedBox(height: 20),
+                          if (_parentLinksMissing ||
+                              _parentLinksError != null) ...[
+                            _buildParentLinksBanner(context),
+                            const SizedBox(height: 16),
+                          ],
                           _buildCreateForm(context),
                           const SizedBox(height: 24),
                           Text(
@@ -233,40 +291,51 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          AppColors.primary.withOpacity(0.12),
-                                      child: const Icon(
-                                        Icons.person_rounded,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                    title: Text(
-                                      profile.fullName.isEmpty
-                                          ? '(no name)'
-                                          : profile.fullName,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                    subtitle: Text(profile.email),
-                                    trailing: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            AppColors.accent.withOpacity(0.2),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        profile.role.toUpperCase(),
-                                        style: const TextStyle(
-                                          color: AppColors.primaryDark,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ListTile(
+                                        leading: CircleAvatar(
+                                          backgroundColor: AppColors.primary
+                                              .withOpacity(0.12),
+                                          child: const Icon(
+                                            Icons.person_rounded,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        title: Text(
+                                          profile.fullName.isEmpty
+                                              ? '(no name)'
+                                              : profile.fullName,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold),
+                                        ),
+                                        subtitle: Text(profile.email),
+                                        trailing: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.accent
+                                                .withOpacity(0.2),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            profile.role.toUpperCase(),
+                                            style: const TextStyle(
+                                              color: AppColors.primaryDark,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 11,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                      if (profile.role.toLowerCase() ==
+                                          'parent')
+                                        _buildParentChildrenSection(
+                                            context, profile),
+                                    ],
                                   ),
                                 );
                               },
@@ -362,9 +431,14 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                   setState(() {
                     _role = value;
                     _linkRecordId = null;
+                    _selectedChildIds.clear();
                   });
                 },
               ),
+              if (_isParentRole) ...[
+                const SizedBox(height: 14),
+                _buildChildMultiSelect(context),
+              ],
               if (_linksToStudent || _linksToTeacher) ...[
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String?>(
@@ -373,9 +447,7 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                   decoration: InputDecoration(
                     labelText: _linksToTeacher
                         ? 'Link to Teacher Record'
-                        : _role == UserRole.parent
-                            ? 'Link to Child (Student Record)'
-                            : 'Link to Student Record',
+                        : 'Link to Student Record',
                     prefixIcon: const Icon(Icons.link_rounded),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -416,9 +488,10 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                   _linksToTeacher
                       ? 'Linking connects this login to the teacher record '
                           'so the teacher portal shows their own classes.'
-                      : 'A student record holds one linked login, shared '
-                          'by student and parent roles: linking here '
-                          'replaces any login already linked to that record.',
+                      : 'A student record holds one linked login: linking '
+                          'here replaces any login already linked to that '
+                          'record. Parent logins link to children '
+                          'separately and do not affect this.',
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                 ),
               ],
@@ -437,5 +510,343 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
         ),
       ),
     );
+  }
+
+  // ------------------------------------------------------------------
+  // Phase 3: parent multi-child linking UI
+  // ------------------------------------------------------------------
+
+  Widget _buildParentLinksBanner(BuildContext context) {
+    final message = _parentLinksMissing
+        ? 'Parent multi-child linking needs one database step: run '
+            'supabase/phase3_parent_links.sql in the Supabase SQL Editor. '
+            'Until then, parent accounts can be created without children '
+            'and existing single-child links keep working.'
+        : 'Parent child links could not be loaded: $_parentLinksError';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded,
+              color: Colors.amber.shade800, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(message,
+                style: TextStyle(color: Colors.amber.shade900, fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Checkbox list of students for a new parent account. Siblings can
+  /// all be ticked; the selection becomes parent_links rows.
+  Widget _buildChildMultiSelect(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Link to Children (select all siblings)',
+            prefixIcon: const Icon(Icons.family_restroom_rounded),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: _students.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('No active students found.',
+                      style: TextStyle(color: Colors.grey)),
+                )
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: _students.map((student) {
+                      final selected = _selectedChildIds.contains(student.id);
+                      return CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: selected,
+                        title: Text(
+                          '${student.fullName} (${student.rollNumber})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: student.isLinked
+                            ? const Text(
+                                'Has a linked login (student link is kept)')
+                            : null,
+                        onChanged: (checked) {
+                          setState(() {
+                            if (checked == true) {
+                              _selectedChildIds.add(student.id);
+                            } else {
+                              _selectedChildIds.remove(student.id);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _parentLinksMissing
+              ? 'Multi-child linking is not set up yet (see the note '
+                  'above). Creating this parent with children selected '
+                  'will be refused until the Phase 3 SQL is run; create '
+                  'without children, or run the SQL first.'
+              : 'Tick every child of this parent. The parent portal will '
+                  'show all of them with a child switcher. This does not '
+                  'replace any child\'s own student login.',
+          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+        ),
+        if (_selectedChildIds.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '${_selectedChildIds.length} '
+              '${_selectedChildIds.length == 1 ? 'child' : 'children'} selected',
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Linked children under an existing parent account, with unlink and
+  /// add-child actions. Legacy students.user_id links are shown too.
+  Widget _buildParentChildrenSection(
+      BuildContext context, AccountProfile profile) {
+    final links = _linksFor(profile.id);
+    final legacy = _legacyChildrenFor(profile);
+    final busy = _linkBusyProfileId == profile.id;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Linked Children / منسلک بچے',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade700),
+          ),
+          const SizedBox(height: 6),
+          if (links.isEmpty && legacy.isEmpty)
+            Text(
+              _parentLinksMissing
+                  ? 'No child link visible. Run the Phase 3 SQL to link '
+                      'children to this parent.'
+                  : 'No children linked yet.',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ...links.map((link) => Chip(
+                      avatar: const Icon(Icons.school_rounded, size: 16),
+                      label: Text('${link.studentName} (${link.rollNumber})'),
+                      deleteIcon: const Icon(Icons.link_off_rounded, size: 16),
+                      onDeleted: busy
+                          ? null
+                          : () => _confirmUnlink(
+                                profile: profile,
+                                studentId: link.studentId,
+                                studentName: link.studentName,
+                                legacy: false,
+                              ),
+                    )),
+                ...legacy.map((student) => Chip(
+                      avatar: const Icon(Icons.history_rounded, size: 16),
+                      label: Text(
+                          '${student.fullName} (${student.rollNumber}) — old link'),
+                      deleteIcon: const Icon(Icons.link_off_rounded, size: 16),
+                      onDeleted: busy
+                          ? null
+                          : () => _confirmUnlink(
+                                profile: profile,
+                                studentId: student.id,
+                                studentName: student.fullName,
+                                legacy: true,
+                              ),
+                    )),
+              ],
+            ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: busy ? null : () => _showAddChildrenDialog(profile),
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.person_add_alt_1_rounded, size: 18),
+            label: const Text('Add Child / بچہ شامل کریں'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmUnlink({
+    required AccountProfile profile,
+    required String studentId,
+    required String studentName,
+    required bool legacy,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unlink child?'),
+        content:
+            Text('${profile.fullName} will no longer see $studentName in the '
+                'parent portal. The student record itself is not changed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Unlink'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _linkBusyProfileId = profile.id);
+    try {
+      if (legacy) {
+        await _repository.clearLegacyParentLink(
+            parentUserId: profile.id, studentId: studentId);
+      } else {
+        await _repository.removeParentLink(
+            parentUserId: profile.id, studentId: studentId);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$studentName unlinked from ${profile.fullName}.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _linkBusyProfileId = null);
+    }
+  }
+
+  Future<void> _showAddChildrenDialog(AccountProfile profile) async {
+    if (_parentLinksMissing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(parentLinksMissingMessage),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    final alreadyLinked = _linksFor(profile.id).map((l) => l.studentId).toSet();
+    final candidates =
+        _students.where((st) => !alreadyLinked.contains(st.id)).toList();
+    final selected = <String>{};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Add children for ${profile.fullName}'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: candidates.isEmpty
+                ? const Text('All active students are already linked.')
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: candidates.map((student) {
+                        return CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: selected.contains(student.id),
+                          title: Text(
+                            '${student.fullName} (${student.rollNumber})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onChanged: (checked) {
+                            setDialogState(() {
+                              if (checked == true) {
+                                selected.add(student.id);
+                              } else {
+                                selected.remove(student.id);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: const Text('Link Selected'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || selected.isEmpty || !mounted) return;
+    setState(() => _linkBusyProfileId = profile.id);
+    try {
+      final count = await _repository.addParentLinks(
+          parentUserId: profile.id, studentIds: selected.toList());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$count ${count == 1 ? 'child' : 'children'} linked to '
+              '${profile.fullName}.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _linkBusyProfileId = null);
+    }
   }
 }

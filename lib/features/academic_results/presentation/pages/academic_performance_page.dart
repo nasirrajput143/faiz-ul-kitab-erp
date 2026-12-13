@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
+import 'package:faiz_ul_kitab/core/export/report_card_pdf.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
@@ -188,6 +190,32 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
       appBar: AppBar(
         title: const Text('Academic Performance / تعلیمی کارکردگی'),
         actions: [
+          if (_results.isNotEmpty)
+            PrintShareMenu(
+              tooltip: 'Print / share report card',
+              onPrint: () => printReportCard(
+                context,
+                ReportCardStudent(
+                  name: _results.first.studentName,
+                  rollNumber: _results.first.rollNumber,
+                  department: _results.first.department.isNotEmpty
+                      ? _results.first.department
+                      : _department,
+                ),
+                _results,
+              ),
+              onShare: () => shareReportCard(
+                context,
+                ReportCardStudent(
+                  name: _results.first.studentName,
+                  rollNumber: _results.first.rollNumber,
+                  department: _results.first.department.isNotEmpty
+                      ? _results.first.department
+                      : _department,
+                ),
+                _results,
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadPerformance,

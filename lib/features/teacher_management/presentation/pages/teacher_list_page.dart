@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/network/network_info.dart';
+import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_local_datasource.dart';
@@ -108,6 +110,20 @@ class _TeacherListViewState extends State<TeacherListView> {
                           : 'Faculty & Staff Management / اساتذہ و عملہ',
         ),
         actions: [
+          CsvExportButton(
+            tooltip: 'Export teachers (CSV)',
+            onPressed: () {
+              final state = context.read<TeacherBloc>().state;
+              final teachers =
+                  state is TeacherLoaded ? state.teachers : const <Teacher>[];
+              exportCsvWithFeedback(
+                context,
+                filename: exportCsvFilename('teachers'),
+                content: teachersToCsv(teachers),
+                rowCount: teachers.length,
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',
