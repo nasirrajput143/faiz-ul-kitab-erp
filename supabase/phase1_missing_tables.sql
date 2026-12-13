@@ -124,4 +124,16 @@ alter table public.exam_results      enable row level security;
 alter table public.notices           enable row level security;
 alter table public.timetable_entries enable row level security;
 
+-- Table-level privileges for logged-in users. RLS policies (next file)
+-- decide WHICH rows each role may touch, but Postgres checks these grants
+-- first: without them every query is refused with error 42501
+-- ("permission denied for table ...") before RLS is even consulted.
+-- No grant to anon: not-logged-in users get nothing.
+grant select, insert, update, delete on
+  public.student_diaries,
+  public.exam_results,
+  public.notices,
+  public.timetable_entries
+to authenticated;
+
 -- Done. Next: run supabase/phase1_rls_policies.sql

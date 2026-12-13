@@ -119,3 +119,26 @@ In the app:
   naming this SQL file (no half-created account); creating a parent
   without children still works. Hifz records still save — only the
   remarks are dropped, with a notice naming this SQL file.
+
+## Fix — table-level grants (run after Phase 3)
+
+Run **`fix_table_grants.sql`** in the SQL Editor, after
+`phase3_parent_links.sql`. Full run order for a fresh database:
+
+1. `phase1_missing_tables.sql`
+2. `phase1_rls_policies.sql`
+3. `phase3_parent_links.sql`
+4. `fix_table_grants.sql`
+
+Why: RLS policies decide which **rows** each role may touch, but
+Postgres checks table-level privileges first. The original 8 tables
+were created outside these files and never received grants for the
+`authenticated` role, so the installed app could log in but every data
+query failed with error **42501** ("permission denied for table
+attendance_records"). This file grants select/insert/update/delete on
+all 13 app tables to `authenticated`; RLS still restricts every row by
+role, and `anon` (not logged in) gets nothing.
+
+The Phase 1 and Phase 3 files now include the same grants, so a fresh
+setup works in one pass — running this file afterwards is harmless
+(idempotent) and repairs databases set up before the grants were added.

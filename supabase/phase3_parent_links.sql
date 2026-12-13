@@ -88,10 +88,28 @@ alter table public.parent_links enable row level security;
 
 -- Table-level privileges for logged-in users. Row Level Security below
 -- still decides WHICH rows each role may touch; without these grants
--- Postgres would refuse every query before RLS is even consulted.
+-- Postgres would refuse every query before RLS is even consulted
+-- (error 42501, "permission denied for table ...").
 -- (No grant to anon: not-logged-in users get nothing, as in Phase 1.)
-grant select, insert, update, delete
-  on public.parent_links to authenticated;
+-- All 13 app tables are granted here, not just parent_links, so running
+-- the files in order on a fresh database — or re-running this file on an
+-- older one — always leaves the grants complete. Idempotent.
+-- See also supabase/fix_table_grants.sql (the same grants on their own).
+grant select, insert, update, delete on
+  public.profiles,
+  public.students,
+  public.teachers,
+  public.attendance_records,
+  public.fee_vouchers,
+  public.financial_transactions,
+  public.hifz_records,
+  public.institution_settings,
+  public.student_diaries,
+  public.exam_results,
+  public.notices,
+  public.timetable_entries,
+  public.parent_links
+to authenticated;
 
 
 -- ----------------------------------------------------------------------------

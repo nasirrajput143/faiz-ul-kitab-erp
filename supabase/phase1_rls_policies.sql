@@ -380,6 +380,34 @@ create policy "settings_delete_admin"
 
 
 -- ----------------------------------------------------------------------------
+-- Section 7b: table-level privileges for logged-in users
+--   The policies above decide WHICH rows each role may touch, but Postgres
+--   checks table-level grants first: without them every query is refused
+--   with error 42501 ("permission denied for table ...") before RLS is
+--   even consulted. (That is what the installed app showed on the
+--   dashboard when these grants were missing.) Granting to `authenticated`
+--   does not widen access — RLS still restricts every row by role.
+--   No grant to anon: not-logged-in users get nothing.
+--   Idempotent: safe to re-run. See also supabase/fix_table_grants.sql,
+--   which repairs databases set up before these grants were added here.
+-- ----------------------------------------------------------------------------
+grant select, insert, update, delete on
+  public.profiles,
+  public.students,
+  public.teachers,
+  public.attendance_records,
+  public.fee_vouchers,
+  public.financial_transactions,
+  public.hifz_records,
+  public.institution_settings,
+  public.student_diaries,
+  public.exam_results,
+  public.notices,
+  public.timetable_entries
+to authenticated;
+
+
+-- ----------------------------------------------------------------------------
 -- Section 8: verification (read-only — safe to run any time)
 --   After running this file, this query lists the active rules.
 --   Send the result back for confirmation.
