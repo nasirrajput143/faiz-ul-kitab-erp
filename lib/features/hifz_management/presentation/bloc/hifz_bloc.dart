@@ -1,0 +1,35 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/domain/repositories/hifz_repository.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_event.dart';
+import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_state.dart';
+
+class HifzBloc extends Bloc<HifzEvent, HifzState> {
+  final HifzRepository repository;
+
+  HifzBloc({required this.repository}) : super(HifzInitial()) {
+    on<LoadHifzRecords>(_onLoadHifzRecords);
+    on<SaveHifzRecordEvent>(_onSaveHifzRecord);
+  }
+
+  void _onLoadHifzRecords(
+      LoadHifzRecords event, Emitter<HifzState> emit) async {
+    emit(HifzLoading());
+    try {
+      final records = await repository.getHifzRecords();
+      emit(HifzRecordsLoaded(records));
+    } catch (e) {
+      emit(HifzError('Failed to load Hifz records: ${e.toString()}'));
+    }
+  }
+
+  void _onSaveHifzRecord(
+      SaveHifzRecordEvent event, Emitter<HifzState> emit) async {
+    emit(HifzLoading());
+    try {
+      await repository.saveHifzRecord(event.record);
+      emit(const HifzSaveSuccess('Daily Hifz record saved successfully!'));
+    } catch (e) {
+      emit(HifzError('Failed to save Hifz record: ${e.toString()}'));
+    }
+  }
+}

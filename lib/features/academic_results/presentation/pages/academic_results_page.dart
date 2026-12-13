@@ -1,0 +1,338 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
+import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
+import 'package:faiz_ul_kitab/features/academic_results/data/datasources/results_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/academic_results/data/models/exam_result_model.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
+
+class AcademicResultsPage extends StatefulWidget {
+  final String? studentRollNumber;
+  final String? studentName;
+
+  const AcademicResultsPage({
+    super.key,
+    this.studentRollNumber,
+    this.studentName,
+  });
+
+  @override
+  State<AcademicResultsPage> createState() => _AcademicResultsPageState();
+}
+
+class _AcademicResultsPageState extends State<AcademicResultsPage> {
+  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+
+  bool _isLoading = true;
+  String? _errorMessage;
+  List<ExamResultModel> _results = [];
+  String _displayName = '';
+  String _displayRoll = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadResults();
+  }
+
+  Future<void> _loadResults() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      String targetRoll = widget.studentRollNumber ?? '';
+      String targetName = widget.studentName ?? '';
+
+      if (targetRoll.isEmpty) {
+        final authState = context.read<AuthBloc>().state;
+        if (authState is AuthenticatedState) {
+          final student = await _studentDataSource.getStudentByEmail(authState.user.email);
+          if (student != null) {
+            targetRoll = student.rollNumber;
+            targetName = student.fullName;
+          }
+        }
+      }
+
+      if (targetRoll.isEmpty) {
+        targetRoll = 'FK-2026-001';
+        targetName = 'Muhammad Ali';
+      }
+
+      _displayName = targetName;
+      _displayRoll = targetRoll;
+
+      final results = await _resultsDataSource.getResultsForStudent(targetRoll);
+
+      if (mounted) {
+        setState(() {
+          _results = results;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Academic Results / امتحانی نتائج'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadResults,
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? AppErrorWidget(message: _errorMessage!, onRetry: _loadResults)
+              : _results.isEmpty
+                  ? _buildEmptyState(context)
+                  : _buildResultsView(context, theme),
+    );
+  }
+
+  Widget _buildResultsView(BuildContext context, ThemeData theme) {
+    final totalObtained = _results.fold<double>(0, (sum, r) => sum + r.obtainedMarks);
+    final totalMax = _results.fold<double>(0, (sum, r) => sum + r.totalMarks);
+    final overallPercentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0.0;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PortalHeroHeader(
+            title: _displayName,
+            subtitle: 'Roll No: $_displayRoll • Exam Report',
+            roleBadge: 'ACADEMIC TRANSCRIPT / نتیجہ نامہ',
+            icon: Icons.grade_rounded,
+          ),
+          const SizedBox(height: 20),
+
+          // Composite Overview Card
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 2,
+            color: AppColors.primaryDark,
+            child: Padding(
+              padding: const EdgeInsets.all(18.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildSummaryItem('Total Marks', '${totalObtained.toInt()} / ${totalMax.toInt()}', AppColors.accent),
+                  Container(width: 1, height: 40, color: Colors.white24),
+                  _buildSummaryItem('Percentage', '${overallPercentage.toStringAsFixed(1)}%', Colors.white),
+                  Container(width: 1, height: 40, color: Colors.white24),
+                  _buildSummaryItem('Overall Grade', overallPercentage >= 80 ? 'A+' : 'A', AppColors.accent),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // 4-Tile Academic Actions Matrix
+          Text(
+            'Academic Evaluation & Analytics / امتحانی جائزہ',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          PortalShortcutGrid(
+            items: [
+              ShortcutItem(
+                label: 'Exam Results',
+                urduLabel: 'امتحانی نتائج',
+                icon: Icons.grade_rounded,
+                color: AppColors.primary,
+                onTap: _loadResults,
+              ),
+              ShortcutItem(
+                label: 'Performance',
+                urduLabel: 'کارکردگی تجزیہ',
+                icon: Icons.insights_rounded,
+                color: AppColors.accent,
+                onTap: () => context.pushNamed(RouteNames.academicPerformance),
+              ),
+              ShortcutItem(
+                label: 'Grade Summary',
+                urduLabel: 'گریڈ سمری',
+                icon: Icons.pie_chart_rounded,
+                color: Colors.indigo.shade600,
+                onTap: () => context.pushNamed(RouteNames.academicPerformance),
+              ),
+              ShortcutItem(
+                label: 'Result Reports',
+                urduLabel: 'امتحانی رپورٹس',
+                icon: Icons.print_rounded,
+                color: Colors.teal.shade700,
+                onTap: () => context.pushNamed(RouteNames.reportsOverview),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          Text(
+            'Subject-wise Performance / مضامین کی کارکردگی',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _results.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final result = _results[index];
+              return Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                elevation: 1,
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              result.subject,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Grade: ${result.grade}',
+                              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Exam: ${result.examTitle}',
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                      ),
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                        value: result.totalMarks > 0 ? (result.obtainedMarks / result.totalMarks) : 0,
+                        backgroundColor: Colors.grey.shade200,
+                        color: AppColors.primaryLight,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Obtained: ${result.obtainedMarks.toInt()} / ${result.totalMarks.toInt()}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${result.percentage.toStringAsFixed(1)}%',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      if (result.teacherRemarks.isNotEmpty) ...[
+                        const Divider(height: 20),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.comment_rounded, size: 16, color: AppColors.accent),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                result.teacherRemarks,
+                                style: TextStyle(color: Colors.grey.shade800, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryItem(String label, String value, Color valueColor) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.assignment_turned_in_rounded, size: 64, color: AppColors.accent),
+            const SizedBox(height: 16),
+            const Text(
+              'No Results Available / کوئی نتیجہ دستیاب نہیں',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Examination results for this student have not been published yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _loadResults,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Refresh'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
