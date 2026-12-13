@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/repositories/student_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_bloc.dart';
@@ -11,8 +12,22 @@ void main() {
   late StudentRepositoryImpl repository;
 
   setUp(() {
+    // Local store starts empty in Phase 1 (no demo seed); seed it
+    // explicitly for this bloc test.
     repository = StudentRepositoryImpl(
-      localDataSource: StudentLocalDataSourceImpl(),
+      localDataSource: StudentLocalDataSourceImpl(initialStudents: [
+        for (var i = 1; i <= 3; i++)
+          StudentModel(
+            id: 'st_$i',
+            rollNumber: 'FK-10$i',
+            fullName: 'Student $i',
+            fatherName: 'Father $i',
+            gradeOrDepartment: 'Hifz Department',
+            isHifzStudent: true,
+            guardianPhone: '+92 300 000000$i',
+            admissionDate: DateTime(2025, 9, i),
+          ),
+      ]),
     );
     studentBloc = StudentBloc(repository: repository);
   });

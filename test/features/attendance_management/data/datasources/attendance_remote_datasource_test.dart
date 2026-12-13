@@ -3,6 +3,8 @@ import 'package:faiz_ul_kitab/features/attendance_management/data/datasources/at
 import 'package:faiz_ul_kitab/features/attendance_management/data/models/attendance_record_model.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/domain/entities/attendance_record.dart';
 
+/// Phase 1: no fallback demo roster. Uninitialized Supabase fails
+/// loudly on reads and writes alike.
 void main() {
   late AttendanceRemoteDataSourceImpl remoteDataSource;
 
@@ -10,14 +12,17 @@ void main() {
     remoteDataSource = AttendanceRemoteDataSourceImpl(supabaseService: null);
   });
 
-  group('AttendanceRemoteDataSourceImpl (Offline / Standalone Guard)', () {
-    test('getDailyRoster returns fallback offline roster when Supabase client is not initialized', () async {
-      final roster = await remoteDataSource.getDailyRoster(DateTime.now());
-      expect(roster.isNotEmpty, isTrue);
-      expect(roster.first.name, equals('Muhammad Ali'));
+  group('AttendanceRemoteDataSourceImpl (uninitialized guard)', () {
+    test('getDailyRoster throws when Supabase is not initialized', () async {
+      expect(
+        () => remoteDataSource.getDailyRoster(DateTime.now()),
+        throwsA(predicate(
+            (e) => e.toString().contains('Supabase is not initialized'))),
+      );
     });
 
-    test('submitAttendance should throw clear Exception when Supabase client is not available', () async {
+    test('submitAttendance throws when Supabase is not initialized',
+        () async {
       final sampleRecord = AttendanceRecordModel(
         id: '123e4567-e89b-12d3-a456-426614174000',
         personId: '987fcdeb-51a2-43d7-9012-345678901234',
@@ -30,14 +35,19 @@ void main() {
       );
 
       expect(
-        () async => await remoteDataSource.submitAttendance([sampleRecord]),
-        throwsA(predicate((e) => e.toString().contains('Supabase client is not available'))),
+        () => remoteDataSource.submitAttendance([sampleRecord]),
+        throwsA(predicate(
+            (e) => e.toString().contains('Supabase is not initialized'))),
       );
     });
 
-    test('getAttendanceHistory returns offline records when Supabase client is not initialized', () async {
-      final history = await remoteDataSource.getAttendanceHistory();
-      expect(history.isNotEmpty, isTrue);
+    test('getAttendanceHistory throws when Supabase is not initialized',
+        () async {
+      expect(
+        () => remoteDataSource.getAttendanceHistory(),
+        throwsA(predicate(
+            (e) => e.toString().contains('Supabase is not initialized'))),
+      );
     });
   });
 }

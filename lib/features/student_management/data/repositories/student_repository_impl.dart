@@ -5,6 +5,10 @@ import 'package:faiz_ul_kitab/features/student_management/data/models/student_mo
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/repositories/student_repository.dart';
 
+/// Phase 1: when a remote datasource is present it is the only source of
+/// truth and its errors propagate to the UI. The local store is used only
+/// when no remote datasource was provided (tests). Previously every
+/// remote failure silently fell back to demo students.
 class StudentRepositoryImpl implements StudentRepository {
   final StudentLocalDataSource localDataSource;
   final StudentRemoteDataSource? remoteDataSource;
@@ -16,80 +20,55 @@ class StudentRepositoryImpl implements StudentRepository {
     this.networkInfo,
   });
 
+  StudentModel _toModel(Student student) => StudentModel(
+        id: student.id,
+        rollNumber: student.rollNumber,
+        fullName: student.fullName,
+        fatherName: student.fatherName,
+        gradeOrDepartment: student.gradeOrDepartment,
+        isHifzStudent: student.isHifzStudent,
+        guardianPhone: student.guardianPhone,
+        admissionDate: student.admissionDate,
+        isActive: student.isActive,
+      );
+
   @override
   Future<List<Student>> getStudents() async {
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteStudents = await remoteDataSource!.getStudents();
-        return remoteStudents;
-      } catch (_) {
-        return await localDataSource.getStudents();
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getStudents();
     }
-    return await localDataSource.getStudents();
+    return localDataSource.getStudents();
   }
 
   @override
   Future<Student?> getStudentById(String id) async {
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteStudent = await remoteDataSource!.getStudentById(id);
-        if (remoteStudent != null) return remoteStudent;
-      } catch (_) {}
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getStudentById(id);
     }
     final localStudents = await localDataSource.getStudents();
-    try {
-      return localStudents.firstWhere((s) => s.id == id);
-    } catch (_) {
-      return null;
+    for (final s in localStudents) {
+      if (s.id == id) return s;
     }
+    return null;
   }
 
   @override
   Future<void> addStudent(Student student) async {
-    final model = StudentModel(
-      id: student.id,
-      rollNumber: student.rollNumber,
-      fullName: student.fullName,
-      fatherName: student.fatherName,
-      gradeOrDepartment: student.gradeOrDepartment,
-      isHifzStudent: student.isHifzStudent,
-      guardianPhone: student.guardianPhone,
-      admissionDate: student.admissionDate,
-      isActive: student.isActive,
-    );
-
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      try {
-        await remoteDataSource!.addStudent(model);
-      } catch (_) {}
+    final model = _toModel(student);
+    if (remoteDataSource != null) {
+      await remoteDataSource!.addStudent(model);
+      return;
     }
     await localDataSource.addStudent(model);
   }
 
   @override
   Future<Student> updateStudent(Student student) async {
-    final model = StudentModel(
-      id: student.id,
-      rollNumber: student.rollNumber,
-      fullName: student.fullName,
-      fatherName: student.fatherName,
-      gradeOrDepartment: student.gradeOrDepartment,
-      isHifzStudent: student.isHifzStudent,
-      guardianPhone: student.guardianPhone,
-      admissionDate: student.admissionDate,
-      isActive: student.isActive,
-    );
-
-    StudentModel updated = model;
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      updated = await remoteDataSource!.updateStudent(model);
+    final model = _toModel(student);
+    if (remoteDataSource != null) {
+      return remoteDataSource!.updateStudent(model);
     }
-    await localDataSource.updateStudent(updated);
-    return updated;
+    await localDataSource.updateStudent(model);
+    return model;
   }
 }

@@ -1,10 +1,14 @@
-﻿class NoticeModel {
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+
+class NoticeModel {
   final String id;
   final String title;
   final String content;
-  final String category; // 'General', 'Academic', 'Attendance', 'Hifz', 'Finance', 'Event'
+  final String
+      category; // 'General', 'Academic', 'Attendance', 'Hifz', 'Finance', 'Event'
   final String priority; // 'Normal', 'Important', 'Urgent'
-  final String targetAudience; // 'All', 'Students', 'Teachers', 'Parents', 'Accountant'
+  final String
+      targetAudience; // 'All', 'Students', 'Teachers', 'Parents', 'Accountant'
   final String? targetDepartment;
   final String authorName;
   final DateTime createdAt;
@@ -59,7 +63,9 @@
       targetAudience: json['target_audience']?.toString() ?? 'All',
       targetDepartment: json['target_department']?.toString(),
       authorName: json['author_name']?.toString() ?? 'Administrator',
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       isRead: json['is_read'] == true,
     );
   }
@@ -76,5 +82,13 @@
       'author_name': authorName,
       'created_at': createdAt.toIso8601String(),
     };
+  }
+
+  /// Payload for inserting into Supabase. The UI generates text ids like
+  /// 'nt-<timestamp>'; those are omitted so Postgres generates a uuid.
+  Map<String, dynamic> toSupabaseJson() {
+    final map = toJson();
+    if (!isUuidValue(id)) map.remove('id');
+    return map;
   }
 }

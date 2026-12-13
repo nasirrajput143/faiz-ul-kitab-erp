@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 
+/// Phase 1: the remote datasource no longer serves hardcoded demo
+/// students. Without an initialized Supabase client every call must
+/// fail loudly instead of silently returning fake data.
 void main() {
   late StudentRemoteDataSourceImpl remoteDataSource;
 
@@ -9,15 +12,18 @@ void main() {
     remoteDataSource = StudentRemoteDataSourceImpl();
   });
 
-  test('should return default student models from remote data source', () async {
-    final result = await remoteDataSource.getStudents();
-    expect(result.length, equals(3));
-    expect(result.first.fullName, equals('Muhammad Ali'));
+  test('getStudents throws when Supabase is not initialized (no demo fallback)',
+      () async {
+    expect(
+      () => remoteDataSource.getStudents(),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
   });
 
-  test('should add new student model to remote data source', () async {
-    final newStudent = StudentModel(
-      id: 'std_rem_4',
+  test('addStudent throws when Supabase is not initialized', () async {
+    final student = StudentModel(
+      id: 'std_1',
       rollNumber: 'FK-2026-004',
       fullName: 'Ibrahim Khalil',
       fatherName: 'Khalil Ahmad',
@@ -27,11 +33,19 @@ void main() {
       admissionDate: DateTime.now(),
       isActive: true,
     );
+    expect(
+      () => remoteDataSource.addStudent(student),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
+  });
 
-    await remoteDataSource.addStudent(newStudent);
-    final result = await remoteDataSource.getStudents();
-
-    expect(result.length, equals(4));
-    expect(result.last.fullName, equals('Ibrahim Khalil'));
+  test('getStudentByEmail throws instead of guessing a demo student',
+      () async {
+    expect(
+      () => remoteDataSource.getStudentByEmail('ali@example.com'),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
   });
 }

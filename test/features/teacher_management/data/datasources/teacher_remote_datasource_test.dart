@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
 
+/// Phase 1: no hardcoded demo teachers, and getTeacherByEmail no longer
+/// defaults to the first teacher. Uninitialized Supabase fails loudly.
 void main() {
   late TeacherRemoteDataSourceImpl remoteDataSource;
 
@@ -9,15 +11,17 @@ void main() {
     remoteDataSource = TeacherRemoteDataSourceImpl();
   });
 
-  test('should return default teacher models from remote data source', () async {
-    final result = await remoteDataSource.getTeachers();
-    expect(result.length, equals(2));
-    expect(result.first.name, equals('Qari Abdul Majid'));
+  test('getTeachers throws when Supabase is not initialized', () async {
+    expect(
+      () => remoteDataSource.getTeachers(),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
   });
 
-  test('should add new teacher model to remote data source', () async {
-    final newTeacher = TeacherModel(
-      id: 'tch_rem_3',
+  test('addTeacher throws when Supabase is not initialized', () async {
+    final teacher = TeacherModel(
+      id: 'tch_1',
       name: 'Maulana Hassan',
       employeeId: 'TCH-2026-03',
       designation: 'Instructor',
@@ -27,17 +31,24 @@ void main() {
       joiningDate: DateTime.now(),
       status: 'Active',
     );
-
-    await remoteDataSource.addTeacher(newTeacher);
-    final result = await remoteDataSource.getTeachers();
-
-    expect(result.length, equals(3));
-    expect(result.last.name, equals('Maulana Hassan'));
+    expect(
+      () => remoteDataSource.addTeacher(teacher),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
   });
 
-  test('should search teachers by query in remote data source', () async {
-    final result = await remoteDataSource.searchTeachers('Abdul');
-    expect(result.length, equals(1));
-    expect(result.first.name, contains('Abdul'));
+  test('searchTeachers and getTeacherByEmail throw when not initialized',
+      () async {
+    expect(
+      () => remoteDataSource.searchTeachers('Abdul'),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
+    expect(
+      () => remoteDataSource.getTeacherByEmail('shafiq@example.com'),
+      throwsA(predicate(
+          (e) => e.toString().contains('Supabase is not initialized'))),
+    );
   });
 }

@@ -1,4 +1,6 @@
-﻿class ExamResultModel {
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+
+class ExamResultModel {
   final String id;
   final String studentId;
   final String studentName;
@@ -78,5 +80,15 @@
     if (percentage >= 60) return 'C';
     if (percentage >= 50) return 'D';
     return 'F';
+  }
+
+  /// Payload for inserting into Supabase. The UI generates text ids like
+  /// 'res-<timestamp>'; those are omitted so Postgres generates a uuid.
+  /// student_id is only sent when it is a real students.id uuid.
+  Map<String, dynamic> toSupabaseJson() {
+    final map = toJson();
+    if (!isUuidValue(id)) map.remove('id');
+    if (!isUuidValue(studentId)) map.remove('student_id');
+    return map;
   }
 }

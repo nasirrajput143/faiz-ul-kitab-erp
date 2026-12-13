@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/data/datasources/attendance_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/attendance_management/data/models/attendance_record_model.dart';
+import 'package:faiz_ul_kitab/features/attendance_management/domain/entities/attendance_record.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/data/repositories/attendance_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/presentation/pages/mark_attendance_page.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/presentation/pages/attendance_summary_page.dart';
@@ -21,7 +23,28 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repo = AttendanceRepositoryImpl(
-        localDataSource: AttendanceLocalDataSourceImpl(),
+        localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
+        AttendanceRecordModel(
+          id: 'att_1',
+          personId: 'std_1',
+          name: 'Muhammad Ali',
+          rollOrEmployeeNumber: 'FK-2026-001',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.present,
+          departmentOrGrade: 'Hifz Department',
+        ),
+        AttendanceRecordModel(
+          id: 'att_2',
+          personId: 'std_2',
+          name: 'Usman Ghani',
+          rollOrEmployeeNumber: 'FK-2026-002',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.absent,
+          departmentOrGrade: 'Dars-e-Nizami',
+        ),
+      ]),
       );
 
       await tester.pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
@@ -48,7 +71,28 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repo = AttendanceRepositoryImpl(
-        localDataSource: AttendanceLocalDataSourceImpl(),
+        localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
+        AttendanceRecordModel(
+          id: 'att_1',
+          personId: 'std_1',
+          name: 'Muhammad Ali',
+          rollOrEmployeeNumber: 'FK-2026-001',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.present,
+          departmentOrGrade: 'Hifz Department',
+        ),
+        AttendanceRecordModel(
+          id: 'att_2',
+          personId: 'std_2',
+          name: 'Usman Ghani',
+          rollOrEmployeeNumber: 'FK-2026-002',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.absent,
+          departmentOrGrade: 'Dars-e-Nizami',
+        ),
+      ]),
       );
 
       await tester.pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
@@ -84,7 +128,28 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repo = AttendanceRepositoryImpl(
-        localDataSource: AttendanceLocalDataSourceImpl(),
+        localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
+        AttendanceRecordModel(
+          id: 'att_1',
+          personId: 'std_1',
+          name: 'Muhammad Ali',
+          rollOrEmployeeNumber: 'FK-2026-001',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.present,
+          departmentOrGrade: 'Hifz Department',
+        ),
+        AttendanceRecordModel(
+          id: 'att_2',
+          personId: 'std_2',
+          name: 'Usman Ghani',
+          rollOrEmployeeNumber: 'FK-2026-002',
+          type: 'student',
+          date: DateTime.now(),
+          status: AttendanceStatus.absent,
+          departmentOrGrade: 'Dars-e-Nizami',
+        ),
+      ]),
       );
 
       await tester.pumpWidget(createTestWidget(AttendanceSummaryPage(repository: repo)));

@@ -1,4 +1,6 @@
-﻿class StudentDiaryModel {
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+
+class StudentDiaryModel {
   final String id;
   final String studentId;
   final String studentName;
@@ -38,7 +40,9 @@
       department: json['department']?.toString() ?? '',
       subject: json['subject']?.toString() ?? '',
       teacherName: json['teacher_name']?.toString() ?? '',
-      date: json['date'] != null ? DateTime.tryParse(json['date'].toString()) ?? DateTime.now() : DateTime.now(),
+      date: json['date'] != null
+          ? DateTime.tryParse(json['date'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       classwork: json['classwork']?.toString() ?? '',
       homework: json['homework']?.toString() ?? '',
       teacherRemarks: json['teacher_remarks']?.toString(),
@@ -56,12 +60,23 @@
       'department': department,
       'subject': subject,
       'teacher_name': teacherName,
-      'date': "${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}",
+      'date':
+          "${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}",
       'classwork': classwork,
       'homework': homework,
       if (teacherRemarks != null) 'teacher_remarks': teacherRemarks,
       if (instructions != null) 'instructions': instructions,
       'is_completed': isCompleted,
     };
+  }
+
+  /// Payload for inserting into Supabase. The UI generates text ids like
+  /// 'dir-<timestamp>'; those are omitted so Postgres generates a uuid.
+  /// student_id is only sent when it is a real students.id uuid.
+  Map<String, dynamic> toSupabaseJson() {
+    final map = toJson();
+    if (!isUuidValue(id)) map.remove('id');
+    if (!isUuidValue(studentId)) map.remove('student_id');
+    return map;
   }
 }

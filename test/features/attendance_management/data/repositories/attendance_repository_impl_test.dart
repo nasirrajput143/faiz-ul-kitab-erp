@@ -90,13 +90,14 @@ void main() {
       expect(result.first.personId, equals('uuid_std_1'));
     });
 
-    test('getDailyRoster falls back to localDataSource when remoteDataSource throws', () async {
+    test('getDailyRoster propagates remote errors (no silent local fallback)', () async {
       fakeRemoteDataSource.shouldThrow = true;
 
-      final result = await repository.getDailyRoster(DateTime.now());
-
-      expect(result.isNotEmpty, isTrue);
-      expect(result.any((r) => r.name == 'Muhammad Ali'), isTrue);
+      expect(
+        () => repository.getDailyRoster(DateTime.now()),
+        throwsA(predicate(
+            (e) => e.toString().contains('Database connection error'))),
+      );
     });
 
     test('submitAttendance calls remoteDataSource and records submitted items', () async {

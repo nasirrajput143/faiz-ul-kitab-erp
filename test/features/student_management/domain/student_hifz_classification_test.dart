@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/core/router/app_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
-import 'package:faiz_ul_kitab/features/auth/data/datasources/auth_remote_datasource.dart';
+import '../../../helpers/fake_auth_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -16,7 +16,7 @@ class FakeAdminAuthBloc extends AuthBloc {
   FakeAdminAuthBloc()
       : super(
           repository: AuthRepositoryImpl(
-            remoteDataSource: AuthRemoteDataSourceImpl(),
+            remoteDataSource: FakeAuthRemoteDataSource(),
           ),
         ) {
     emit(

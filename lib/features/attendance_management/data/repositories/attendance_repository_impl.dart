@@ -23,21 +23,12 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     String? department,
   }) async {
     if (remoteDataSource != null) {
-      try {
-        final remoteRoster = await remoteDataSource!.getDailyRoster(
-          date,
-          type: type,
-          department: department,
-        );
-        return remoteRoster;
-      } catch (e) {
-        // Fall back to local data source if remote query fails (e.g. offline/mock testing)
-        return await localDataSource.getDailyRoster(
-          date,
-          type: type,
-          department: department,
-        );
-      }
+      // Phase 1: remote errors propagate; no silent demo-roster fallback.
+      return remoteDataSource!.getDailyRoster(
+        date,
+        type: type,
+        department: department,
+      );
     }
     return await localDataSource.getDailyRoster(
       date,
@@ -53,9 +44,6 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     if (remoteDataSource != null) {
       // Must not silently swallow errors. If Supabase fails, propagate to show error state.
       await remoteDataSource!.submitAttendance(models);
-      try {
-        await localDataSource.submitAttendance(models);
-      } catch (_) {}
       return;
     }
 
@@ -71,23 +59,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     DateTime? endDate,
   }) async {
     if (remoteDataSource != null) {
-      try {
-        return await remoteDataSource!.getAttendanceHistory(
-          personId: personId,
-          type: type,
-          department: department,
-          startDate: startDate,
-          endDate: endDate,
-        );
-      } catch (_) {
-        return await localDataSource.getAttendanceHistory(
-          personId: personId,
-          type: type,
-          department: department,
-          startDate: startDate,
-          endDate: endDate,
-        );
-      }
+      return remoteDataSource!.getAttendanceHistory(
+        personId: personId,
+        type: type,
+        department: department,
+        startDate: startDate,
+        endDate: endDate,
+      );
     }
     return await localDataSource.getAttendanceHistory(
       personId: personId,

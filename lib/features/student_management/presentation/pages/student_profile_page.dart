@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:faiz_ul_kitab/features/attendance_management/data/models/attendance_record_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
@@ -43,13 +44,18 @@ class StudentProfilePage extends StatefulWidget {
 class _StudentProfilePageState extends State<StudentProfilePage> {
   late final StudentRemoteDataSource _studentDataSource =
       widget.studentDataSource ?? StudentRemoteDataSourceImpl();
-  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
-  final AttendanceRemoteDataSource _attendanceDataSource = AttendanceRemoteDataSourceImpl();
+  final ResultsRemoteDataSource _resultsDataSource =
+      ResultsRemoteDataSourceImpl();
+  final AttendanceRemoteDataSource _attendanceDataSource =
+      AttendanceRemoteDataSourceImpl();
   final HifzRemoteDataSource _hifzDataSource = HifzRemoteDataSourceImpl();
   final DiaryRemoteDataSource _diaryDataSource = DiaryRemoteDataSourceImpl();
-  final TimetableRemoteDataSource _timetableDataSource = TimetableRemoteDataSourceImpl();
-  final FinanceRemoteDataSource _financeDataSource = FinanceRemoteDataSourceImpl();
-  final NoticesRemoteDataSource _noticesDataSource = NoticesRemoteDataSourceImpl();
+  final TimetableRemoteDataSource _timetableDataSource =
+      TimetableRemoteDataSourceImpl();
+  final FinanceRemoteDataSource _financeDataSource =
+      FinanceRemoteDataSourceImpl();
+  final NoticesRemoteDataSource _noticesDataSource =
+      NoticesRemoteDataSourceImpl();
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -76,14 +82,16 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     });
 
     try {
-      StudentModel? student = forceRefresh ? null : (_student ?? widget.initialStudent);
+      StudentModel? student =
+          forceRefresh ? null : (_student ?? widget.initialStudent);
       if (student == null) {
         student = await _studentDataSource.getStudentById(widget.studentId);
         if (student == null) {
           final all = await _studentDataSource.getStudents();
           try {
             student = all.firstWhere(
-              (s) => s.id == widget.studentId || s.rollNumber == widget.studentId,
+              (s) =>
+                  s.id == widget.studentId || s.rollNumber == widget.studentId,
             );
           } catch (_) {
             student = null;
@@ -105,37 +113,69 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       final rollNumber = student.rollNumber;
       final dept = student.gradeOrDepartment;
 
-      // Concurrent Data Aggregation
-      final resultsFuture = _resultsDataSource.getResultsForStudent(rollNumber);
-      final attendanceFuture = _attendanceDataSource.getDailyRoster(DateTime.now());
-      final hifzFuture = _hifzDataSource.getHifzRecords();
-      final diaryFuture = _diaryDataSource.getDiaryForStudent(rollNumber);
-      final timetableFuture = _timetableDataSource.getTimetableForDepartment(dept);
-      final financeFuture = _financeDataSource.getFeeVouchers();
-      final noticesFuture = _noticesDataSource.getAllNotices();
+      // Section-safe aggregation: one failing section (e.g. a table that
+      // has not been created yet) must not kill the whole profile or leak
+      // unhandled async errors. Failures are collected and surfaced in a
+      // snackbar; the affected section simply shows its empty state.
+      final sectionErrors = <String>[];
+      Future<T> section<T>(String name, Future<T> future, T fallback) async {
+        try {
+          return await future;
+        } catch (e) {
+          sectionErrors.add('$name: $e');
+          return fallback;
+        }
+      }
 
-      final results = await resultsFuture;
-      await attendanceFuture;
-      final hifzList = await hifzFuture;
-      final diary = await diaryFuture;
-      final timetable = await timetableFuture;
-      final vouchers = await financeFuture;
-      final notices = await noticesFuture;
+      final results = await section(
+          'Exam results',
+          _resultsDataSource.getResultsForStudent(rollNumber),
+          <ExamResultModel>[]);
+      await section(
+          'Attendance',
+          _attendanceDataSource.getDailyRoster(DateTime.now()),
+          <AttendanceRecordModel>[]);
+      final hifzList = await section(
+          'Hifz', _hifzDataSource.getHifzRecords(), <HifzRecordModel>[]);
+      final diary = await section(
+          'Diary',
+          _diaryDataSource.getDiaryForStudent(rollNumber),
+          <StudentDiaryModel>[]);
+      final timetable = await section(
+          'Timetable',
+          _timetableDataSource.getTimetableForDepartment(dept),
+          <TimetableModel>[]);
+      final vouchers = await section(
+          'Fees', _financeDataSource.getFeeVouchers(), <FeeVoucherModel>[]);
+      final notices = await section(
+          'Notices', _noticesDataSource.getAllNotices(), <NoticeModel>[]);
 
+      // Strictly this student's records — never fall back to another
+      // student's first record.
       HifzRecordModel? matchedHifz;
-      try {
-        matchedHifz = hifzList.firstWhere(
-          (h) => h.studentName.toLowerCase().contains(student!.fullName.split(' ').first.toLowerCase()) || h.rollNumber == rollNumber,
-        );
-      } catch (_) {
-        if (hifzList.isNotEmpty) matchedHifz = hifzList.first;
+      for (final h in hifzList) {
+        if (h.rollNumber == rollNumber) {
+          matchedHifz = h;
+          break;
+        }
       }
 
       FeeVoucherModel? matchedVoucher;
-      try {
-        matchedVoucher = vouchers.firstWhere((v) => v.rollNumber == rollNumber);
-      } catch (_) {
-        if (vouchers.isNotEmpty) matchedVoucher = vouchers.first;
+      for (final v in vouchers) {
+        if (v.rollNumber == rollNumber) {
+          matchedVoucher = v;
+          break;
+        }
+      }
+
+      if (sectionErrors.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Some sections could not be loaded: ${sectionErrors.first}'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
 
       if (mounted) {
@@ -225,7 +265,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: targetActive ? Colors.green.shade700 : Colors.red.shade700,
+              backgroundColor:
+                  targetActive ? Colors.green.shade700 : Colors.red.shade700,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -284,14 +325,17 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',
-            onPressed: _isSaving ? null : () => _loadAllStudentData(forceRefresh: true),
+            onPressed: _isSaving
+                ? null
+                : () => _loadAllStudentData(forceRefresh: true),
           ),
         ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? AppErrorWidget(message: _errorMessage!, onRetry: _loadAllStudentData)
+              ? AppErrorWidget(
+                  message: _errorMessage!, onRetry: _loadAllStudentData)
               : _student == null
                   ? const Center(child: Text('Student profile not found.'))
                   : RefreshIndicator(
@@ -305,8 +349,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                             // 1. Hero Header
                             PortalHeroHeader(
                               title: _student!.fullName,
-                              subtitle: 'Roll #: ${_student!.rollNumber} • ${_student!.gradeOrDepartment}',
-                              roleBadge: _student!.isActive ? 'ACTIVE / فعال' : 'INACTIVE / غیرفعال',
+                              subtitle:
+                                  'Roll #: ${_student!.rollNumber} • ${_student!.gradeOrDepartment}',
+                              roleBadge: _student!.isActive
+                                  ? 'ACTIVE / فعال'
+                                  : 'INACTIVE / غیرفعال',
                               icon: Icons.school_rounded,
                             ),
                             const SizedBox(height: 20),
@@ -328,7 +375,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                             const SizedBox(height: 20),
 
                             // 6. Hifz Memorization Progress Section
-                            if (_student!.isHifzStudent || _latestHifz != null) ...[
+                            if (_student!.isHifzStudent ||
+                                _latestHifz != null) ...[
                               _buildHifzSection(context, theme),
                               const SizedBox(height: 20),
                             ],
@@ -357,7 +405,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
 
   // --- SECTION WIDGETS ---
 
-  Widget _buildIdentityCard(BuildContext context, ThemeData theme, bool isDark, bool canEdit) {
+  Widget _buildIdentityCard(
+      BuildContext context, ThemeData theme, bool isDark, bool canEdit) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -386,33 +435,43 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     children: [
                       Text(
                         _student!.fullName,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Father: ${_student!.fatherName}',
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                        style: TextStyle(
+                            color: Colors.grey.shade700, fontSize: 13),
                       ),
                       Text(
                         'Phone: ${_student!.guardianPhone}',
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                        style: TextStyle(
+                            color: Colors.grey.shade600, fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _student!.isActive ? Colors.green.shade50 : Colors.red.shade50,
+                    color: _student!.isActive
+                        ? Colors.green.shade50
+                        : Colors.red.shade50,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _student!.isActive ? Colors.green.shade200 : Colors.red.shade200,
+                      color: _student!.isActive
+                          ? Colors.green.shade200
+                          : Colors.red.shade200,
                     ),
                   ),
                   child: Text(
                     _student!.isActive ? 'Active' : 'Inactive',
                     style: TextStyle(
-                      color: _student!.isActive ? Colors.green.shade700 : Colors.red.shade700,
+                      color: _student!.isActive
+                          ? Colors.green.shade700
+                          : Colors.red.shade700,
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
                     ),
@@ -447,8 +506,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   OutlinedButton.icon(
                     onPressed: _isSaving ? null : _confirmAndToggleStatus,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor:
-                          _student!.isActive ? Colors.red.shade700 : Colors.green.shade700,
+                      foregroundColor: _student!.isActive
+                          ? Colors.red.shade700
+                          : Colors.green.shade700,
                       side: BorderSide(
                         color: _student!.isActive
                             ? Colors.red.shade300
@@ -478,9 +538,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        Text(label,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
         const SizedBox(height: 2),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        Text(value,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
       ],
     );
   }
@@ -519,7 +581,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             ),
             _buildStatTile(
               title: 'Hifz Status',
-              value: _latestHifz != null ? 'Para ${_latestHifz!.currentPara}' : 'Active',
+              value: _latestHifz != null
+                  ? 'Para ${_latestHifz!.currentPara}'
+                  : 'Active',
               icon: Icons.menu_book_rounded,
               color: AppColors.accent,
             ),
@@ -527,7 +591,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               title: 'Fee Status',
               value: _latestFeeVoucher?.status.name.toUpperCase() ?? 'PAID',
               icon: Icons.receipt_long_rounded,
-              color: _latestFeeVoucher?.status.name == 'paid' ? Colors.green.shade700 : Colors.amber.shade900,
+              color: _latestFeeVoucher?.status.name == 'paid'
+                  ? Colors.green.shade700
+                  : Colors.amber.shade900,
             ),
           ],
         );
@@ -569,7 +635,10 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: color),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: color),
                   ),
                 ],
               ),
@@ -598,12 +667,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     const SizedBox(width: 8),
                     Text(
                       'Academic & Exam Results',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 TextButton(
-                  onPressed: () => context.pushNamed(RouteNames.academicResults),
+                  onPressed: () =>
+                      context.pushNamed(RouteNames.academicResults),
                   child: const Text('View All'),
                 ),
               ],
@@ -624,12 +695,16 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       Expanded(
                         child: Text(
                           res.subject,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ),
                       Text(
                         '${res.obtainedMarks.toInt()} / ${res.totalMarks.toInt()} (${res.grade})',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.purple, fontSize: 13),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.purple,
+                            fontSize: 13),
                       ),
                     ],
                   ),
@@ -672,12 +747,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     const SizedBox(width: 8),
                     Text(
                       'Attendance Overview / حاضری',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 TextButton(
-                  onPressed: () => context.pushNamed(RouteNames.attendanceSummary),
+                  onPressed: () =>
+                      context.pushNamed(RouteNames.attendanceSummary),
                   child: const Text('Detailed Log'),
                 ),
               ],
@@ -687,8 +764,10 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildAttendanceMetric('Overall Rate', '95%', Colors.teal),
-                _buildAttendanceMetric('Present Days', '22 Days', Colors.green.shade700),
-                _buildAttendanceMetric('Absent Days', '1 Day', Colors.red.shade700),
+                _buildAttendanceMetric(
+                    'Present Days', '22 Days', Colors.green.shade700),
+                _buildAttendanceMetric(
+                    'Absent Days', '1 Day', Colors.red.shade700),
               ],
             ),
           ],
@@ -700,9 +779,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   Widget _buildAttendanceMetric(String label, String value, Color color) {
     return Column(
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        Text(label,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
       ],
     );
   }
@@ -721,11 +803,13 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.auto_stories_rounded, color: AppColors.accent),
+                    const Icon(Icons.auto_stories_rounded,
+                        color: AppColors.accent),
                     const SizedBox(width: 8),
                     Text(
                       'Hifz Memorization Tracker / حفظ',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -740,16 +824,28 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Sabaq: ${_latestHifz!.sabaq}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  Text('Para: ${_latestHifz!.currentPara}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.accent)),
+                  Text('Sabaq: ${_latestHifz!.sabaq}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text('Para: ${_latestHifz!.currentPara}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.accent)),
                 ],
               ),
               const SizedBox(height: 4),
-              Text('Sabqi: ${_latestHifz!.sabqi} • Manzil: ${_latestHifz!.manzil}', style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
+              Text(
+                  'Sabqi: ${_latestHifz!.sabqi} • Manzil: ${_latestHifz!.manzil}',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
               const SizedBox(height: 4),
-              Text('Grade: ${_latestHifz!.grade.name.toUpperCase()}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('Grade: ${_latestHifz!.grade.name.toUpperCase()}',
+                  style: TextStyle(
+                      color: Colors.green.shade700,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12)),
             ] else
-              const Text('Hifz records will appear here as soon as logged by Ustad.'),
+              const Text(
+                  'Hifz records will appear here as soon as logged by Ustad.'),
           ],
         ),
       ),
@@ -776,7 +872,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       Expanded(
                         child: Text(
                           'Daily Diary & Homework / روزنامچہ',
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -806,9 +903,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${d.subject} (${d.teacherName})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      Text('${d.subject} (${d.teacherName})',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 12)),
                       const SizedBox(height: 2),
-                      Text('HW: ${d.homework}', style: const TextStyle(fontSize: 12)),
+                      Text('HW: ${d.homework}',
+                          style: const TextStyle(fontSize: 12)),
                     ],
                   ),
                 );
@@ -837,12 +937,14 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     const SizedBox(width: 8),
                     Text(
                       'Class Timetable / اوقات کار',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 TextButton(
-                  onPressed: () => context.pushNamed(RouteNames.timetableSchedule),
+                  onPressed: () =>
+                      context.pushNamed(RouteNames.timetableSchedule),
                   child: const Text('Schedule'),
                 ),
               ],
@@ -857,7 +959,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 children: _classSchedule.take(3).map((item) {
                   return Chip(
                     avatar: const Icon(Icons.access_time_rounded, size: 14),
-                    label: Text('${item.subject}: ${item.startTime}-${item.endTime}', style: const TextStyle(fontSize: 11)),
+                    label: Text(
+                        '${item.subject}: ${item.startTime}-${item.endTime}',
+                        style: const TextStyle(fontSize: 11)),
                     backgroundColor: Colors.blue.shade50,
                   );
                 }).toList(),
@@ -882,11 +986,13 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.receipt_long_rounded, color: Colors.green.shade700),
+                    Icon(Icons.receipt_long_rounded,
+                        color: Colors.green.shade700),
                     const SizedBox(width: 8),
                     Text(
                       'Fee Status & Vouchers / فیس',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -901,10 +1007,15 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Voucher #: ${_latestFeeVoucher!.id.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text('Voucher #: ${_latestFeeVoucher!.id.toUpperCase()}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13)),
                   Text(
                     'PKR ${_latestFeeVoucher!.totalAmount.toInt()}',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade800),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Colors.green.shade800),
                   ),
                 ],
               ),
@@ -912,7 +1023,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               Text(
                 'Status: ${_latestFeeVoucher!.status.name.toUpperCase()} • Due: ${_latestFeeVoucher!.dueDate.day}/${_latestFeeVoucher!.dueDate.month}/${_latestFeeVoucher!.dueDate.year}',
                 style: TextStyle(
-                  color: _latestFeeVoucher!.status.name == 'paid' ? Colors.green.shade700 : Colors.amber.shade900,
+                  color: _latestFeeVoucher!.status.name == 'paid'
+                      ? Colors.green.shade700
+                      : Colors.amber.shade900,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 ),
@@ -943,7 +1056,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                     const SizedBox(width: 8),
                     Text(
                       'Relevant Notices / اعلانات',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -962,14 +1076,16 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   padding: const EdgeInsets.only(bottom: 6.0),
                   child: Row(
                     children: [
-                      const Icon(Icons.fiber_manual_record, size: 8, color: Colors.orange),
+                      const Icon(Icons.fiber_manual_record,
+                          size: 8, color: Colors.orange),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           n.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w500, fontSize: 13),
                         ),
                       ),
                     ],
@@ -1039,44 +1155,52 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
                 TextFormField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(labelText: 'Full Name'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Full Name is required' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Full Name is required'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _fatherCtrl,
                   decoration: const InputDecoration(labelText: 'Father Name'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Father Name is required' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Father Name is required'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _rollCtrl,
                   decoration: const InputDecoration(labelText: 'Roll Number'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Roll Number is required' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Roll Number is required'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _deptCtrl,
-                  decoration: const InputDecoration(labelText: 'Department / Grade'),
+                  decoration:
+                      const InputDecoration(labelText: 'Department / Grade'),
                   onChanged: (val) {
                     final lower = val.trim().toLowerCase();
-                    if ((lower.contains('hifz') || val.contains('حفظ')) && !_isHifz) {
+                    if ((lower.contains('hifz') || val.contains('حفظ')) &&
+                        !_isHifz) {
                       setState(() {
                         _isHifz = true;
                       });
                     }
                   },
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Department is required' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Department is required'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Guardian Phone'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Phone is required' : null,
+                  decoration:
+                      const InputDecoration(labelText: 'Guardian Phone'),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Phone is required'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 SwitchListTile(

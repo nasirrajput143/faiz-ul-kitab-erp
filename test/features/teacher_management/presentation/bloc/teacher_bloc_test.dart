@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/repositories/teacher_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/bloc/teacher_bloc.dart';
@@ -12,7 +13,20 @@ void main() {
 
   setUp(() {
     repository = TeacherRepositoryImpl(
-      localDataSource: TeacherLocalDataSourceImpl(),
+      localDataSource: TeacherLocalDataSourceImpl(initialTeachers: [
+        for (var i = 1; i <= 3; i++)
+          TeacherModel(
+            id: 't_$i',
+            name: 'Teacher $i',
+            employeeId: 'EMP-00$i',
+            designation: 'Lecturer',
+            department: 'Hifz Department',
+            phone: '+92 300 000000$i',
+            qualification: 'Hafiz',
+            joiningDate: DateTime(2020, 1, i),
+            status: 'Active',
+          ),
+      ]),
     );
     teacherBloc = TeacherBloc(repository: repository);
   });

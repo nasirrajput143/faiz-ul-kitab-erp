@@ -1,4 +1,6 @@
-﻿class TimetableModel {
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+
+class TimetableModel {
   final String id;
   final String department;
   final String dayOfWeek;
@@ -47,5 +49,13 @@
       'teacher_name': teacherName,
       'room_number': roomNumber,
     };
+  }
+
+  /// Payload for inserting into Supabase. The UI generates text ids like
+  /// 'tt-<timestamp>'; those are omitted so Postgres generates a uuid.
+  Map<String, dynamic> toSupabaseJson() {
+    final map = toJson();
+    if (!isUuidValue(id)) map.remove('id');
+    return map;
   }
 }

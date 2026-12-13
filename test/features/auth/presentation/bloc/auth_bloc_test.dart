@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:faiz_ul_kitab/features/auth/data/datasources/auth_remote_datasource.dart';
+import '../../../../helpers/fake_auth_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_event.dart';
@@ -11,7 +11,7 @@ void main() {
 
   setUp(() {
     repository = AuthRepositoryImpl(
-      remoteDataSource: AuthRemoteDataSourceImpl(),
+      remoteDataSource: FakeAuthRemoteDataSource(),
     );
     authBloc = AuthBloc(repository: repository);
   });

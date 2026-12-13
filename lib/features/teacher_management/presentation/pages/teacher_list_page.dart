@@ -8,6 +8,7 @@ import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teach
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/repositories/teacher_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/domain/repositories/teacher_repository.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/bloc/teacher_bloc.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/bloc/teacher_event.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/bloc/teacher_state.dart';
@@ -20,17 +21,22 @@ import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 class TeacherListPage extends StatelessWidget {
   final String? initialCategory;
 
-  const TeacherListPage({super.key, this.initialCategory});
+  /// Optional repository override, used by tests. Defaults to the real
+  /// Supabase-backed repository.
+  final TeacherRepository? repository;
+
+  const TeacherListPage({super.key, this.initialCategory, this.repository});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => TeacherBloc(
-        repository: TeacherRepositoryImpl(
-          localDataSource: TeacherLocalDataSourceImpl(),
-          remoteDataSource: TeacherRemoteDataSourceImpl(),
-          networkInfo: NetworkInfoImpl(),
-        ),
+        repository: repository ??
+            TeacherRepositoryImpl(
+              localDataSource: TeacherLocalDataSourceImpl(),
+              remoteDataSource: TeacherRemoteDataSourceImpl(),
+              networkInfo: NetworkInfoImpl(),
+            ),
       )..add(LoadTeachers()),
       child: TeacherListView(initialCategory: initialCategory),
     );
@@ -191,14 +197,16 @@ class _TeacherListViewState extends State<TeacherListView> {
                     // 1. Professional Portal Hero Header
                     const PortalHeroHeader(
                       title: 'Faculty & Staff Portal',
-                      subtitle: 'Teachers Roster, Academic Assignments & Administration',
+                      subtitle:
+                          'Teachers Roster, Academic Assignments & Administration',
                       roleBadge: 'PORTAL / اساتذہ و عملہ',
                       icon: Icons.badge_rounded,
                     ),
                     const SizedBox(height: 20),
 
                     // 2. Statistics Bar
-                    _buildFacultyStats(context, theme, totalCount, activeCount, hifzCount, totalCount - hifzCount),
+                    _buildFacultyStats(context, theme, totalCount, activeCount,
+                        hifzCount, totalCount - hifzCount),
                     const SizedBox(height: 20),
 
                     // 3. 6-Tile Shortcut Grid
@@ -215,10 +223,13 @@ class _TeacherListViewState extends State<TeacherListView> {
                           label: 'All Faculty',
                           urduLabel: 'تمام اساتذہ و عملہ',
                           icon: Icons.people_alt_rounded,
-                          color: _selectedCategory == 'ALL' ? AppColors.primary : Colors.teal.shade700,
+                          color: _selectedCategory == 'ALL'
+                              ? AppColors.primary
+                              : Colors.teal.shade700,
                           badgeText: '$totalCount',
                           onTap: () {
-                            if (_selectedCategory != 'ALL' && Navigator.of(context).canPop()) {
+                            if (_selectedCategory != 'ALL' &&
+                                Navigator.of(context).canPop()) {
                               context.pop();
                             } else {
                               _selectCategory('ALL');
@@ -229,11 +240,14 @@ class _TeacherListViewState extends State<TeacherListView> {
                           label: 'Hifz Asatizah',
                           urduLabel: 'اساتذہ حفظ',
                           icon: Icons.auto_stories_rounded,
-                          color: _selectedCategory == 'HIFZ' ? AppColors.accent : const Color(0xFFD4AF37),
+                          color: _selectedCategory == 'HIFZ'
+                              ? AppColors.accent
+                              : const Color(0xFFD4AF37),
                           badgeText: '$hifzCount',
                           onTap: () {
                             if (_selectedCategory == 'ALL') {
-                              context.pushNamed(RouteNames.teachersList, queryParameters: {'category': 'HIFZ'});
+                              context.pushNamed(RouteNames.teachersList,
+                                  queryParameters: {'category': 'HIFZ'});
                             } else {
                               _selectCategory('HIFZ');
                             }
@@ -243,10 +257,13 @@ class _TeacherListViewState extends State<TeacherListView> {
                           label: 'Academic Staff',
                           urduLabel: 'تدریسی اساتذہ',
                           icon: Icons.menu_book_rounded,
-                          color: _selectedCategory == 'ACADEMIC' ? Colors.indigo : Colors.indigo.shade600,
+                          color: _selectedCategory == 'ACADEMIC'
+                              ? Colors.indigo
+                              : Colors.indigo.shade600,
                           onTap: () {
                             if (_selectedCategory == 'ALL') {
-                              context.pushNamed(RouteNames.teachersList, queryParameters: {'category': 'ACADEMIC'});
+                              context.pushNamed(RouteNames.teachersList,
+                                  queryParameters: {'category': 'ACADEMIC'});
                             } else {
                               _selectCategory('ACADEMIC');
                             }
@@ -256,11 +273,14 @@ class _TeacherListViewState extends State<TeacherListView> {
                           label: 'Admin Staff',
                           urduLabel: 'انتظامی عملہ',
                           icon: Icons.admin_panel_settings_rounded,
-                          color: _selectedCategory == 'ADMIN' ? Colors.purple : Colors.purple.shade700,
+                          color: _selectedCategory == 'ADMIN'
+                              ? Colors.purple
+                              : Colors.purple.shade700,
                           badgeText: '$adminCount',
                           onTap: () {
                             if (_selectedCategory == 'ALL') {
-                              context.pushNamed(RouteNames.teachersList, queryParameters: {'category': 'ADMIN'});
+                              context.pushNamed(RouteNames.teachersList,
+                                  queryParameters: {'category': 'ADMIN'});
                             } else {
                               _selectCategory('ADMIN');
                             }
@@ -270,11 +290,14 @@ class _TeacherListViewState extends State<TeacherListView> {
                           label: 'Active Roster',
                           urduLabel: 'حاضر اساتذہ',
                           icon: Icons.check_circle_rounded,
-                          color: _selectedCategory == 'ACTIVE' ? Colors.green.shade800 : Colors.green.shade600,
+                          color: _selectedCategory == 'ACTIVE'
+                              ? Colors.green.shade800
+                              : Colors.green.shade600,
                           badgeText: '$activeCount',
                           onTap: () {
                             if (_selectedCategory == 'ALL') {
-                              context.pushNamed(RouteNames.teachersList, queryParameters: {'category': 'ACTIVE'});
+                              context.pushNamed(RouteNames.teachersList,
+                                  queryParameters: {'category': 'ACTIVE'});
                             } else {
                               _selectCategory('ACTIVE');
                             }
@@ -287,7 +310,8 @@ class _TeacherListViewState extends State<TeacherListView> {
                           color: AppColors.primary,
                           onTap: () async {
                             final bloc = context.read<TeacherBloc>();
-                            await context.pushNamed(RouteNames.teacherOnboarding);
+                            await context
+                                .pushNamed(RouteNames.teacherOnboarding);
                             if (!mounted) return;
                             bloc.add(LoadTeachers());
                           },
@@ -306,9 +330,11 @@ class _TeacherListViewState extends State<TeacherListView> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (_selectedCategory != 'ALL' || _searchController.text.isNotEmpty)
+                        if (_selectedCategory != 'ALL' ||
+                            _searchController.text.isNotEmpty)
                           TextButton.icon(
-                            icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                            icon: const Icon(Icons.filter_alt_off_rounded,
+                                size: 16),
                             label: const Text('Reset Filter'),
                             onPressed: _clearFilters,
                           ),
@@ -327,16 +353,22 @@ class _TeacherListViewState extends State<TeacherListView> {
                                 icon: const Icon(Icons.clear_rounded),
                                 onPressed: () {
                                   _searchController.clear();
-                                  context.read<TeacherBloc>().add(const SearchTeachersEvent(''));
+                                  context
+                                      .read<TeacherBloc>()
+                                      .add(const SearchTeachersEvent(''));
                                   setState(() {});
                                 },
                               )
                             : null,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                       ),
                       onChanged: (query) {
-                        context.read<TeacherBloc>().add(SearchTeachersEvent(query));
+                        context
+                            .read<TeacherBloc>()
+                            .add(SearchTeachersEvent(query));
                         setState(() {});
                       },
                     ),
@@ -344,7 +376,8 @@ class _TeacherListViewState extends State<TeacherListView> {
 
                     // Active Filter Indicator
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: theme.primaryColor.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(8),
@@ -354,11 +387,15 @@ class _TeacherListViewState extends State<TeacherListView> {
                         children: [
                           Text(
                             'Section: $_selectedCategory',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: theme.primaryColor),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: theme.primaryColor),
                           ),
                           Text(
                             'Found: ${filteredTeachers.length} Members',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ],
                       ),
@@ -373,11 +410,15 @@ class _TeacherListViewState extends State<TeacherListView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.badge_outlined, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.badge_outlined,
+                                  size: 48, color: Colors.grey.shade400),
                               const SizedBox(height: 12),
-                              const Text('No faculty members found for current section.'),
+                              const Text(
+                                  'No faculty members found for current section.'),
                               const SizedBox(height: 8),
-                              TextButton(onPressed: _clearFilters, child: const Text('Show All Members')),
+                              TextButton(
+                                  onPressed: _clearFilters,
+                                  child: const Text('Show All Members')),
                             ],
                           ),
                         ),
@@ -473,9 +514,12 @@ class _TeacherListViewState extends State<TeacherListView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+        Text(label,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
       ],
     );
   }

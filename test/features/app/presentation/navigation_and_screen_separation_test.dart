@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/data/repositories/teacher_repository_impl.dart';
+import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
+import '../../../helpers/fake_auth_remote_datasource.dart';
 import 'package:faiz_ul_kitab/core/router/app_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
-import 'package:faiz_ul_kitab/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -20,7 +25,7 @@ class FakeAdminAuthBloc extends AuthBloc {
   FakeAdminAuthBloc()
       : super(
           repository: AuthRepositoryImpl(
-            remoteDataSource: AuthRemoteDataSourceImpl(),
+            remoteDataSource: FakeAuthRemoteDataSource(roleOnSignIn: UserRole.admin),
           ),
         ) {
     emit(
@@ -45,7 +50,42 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final authBloc = FakeAdminAuthBloc();
-      final router = AppRouter.createRouter(authBloc, initialLocation: RouteNames.teachersListPath);
+      // Phase 1: no demo teachers in the app. Seed an explicit repository
+      // and route to the real pages with it.
+      final seededTeacher = TeacherModel(
+        id: 't_1',
+        name: 'Qari Abdul Majid',
+        employeeId: 'EMP-001',
+        designation: 'Head Qari',
+        department: 'Hifz Department',
+        phone: '+92 300 1112233',
+        qualification: 'Hafiz-e-Quran',
+        joiningDate: DateTime(2018, 5, 12),
+        status: 'Active',
+      );
+      final teacherRepository = TeacherRepositoryImpl(
+        localDataSource:
+            TeacherLocalDataSourceImpl(initialTeachers: [seededTeacher]),
+      );
+      final router = GoRouter(
+        initialLocation: RouteNames.teachersListPath,
+        routes: [
+          GoRoute(
+            path: RouteNames.teachersListPath,
+            name: RouteNames.teachersList,
+            builder: (context, state) =>
+                TeacherListPage(repository: teacherRepository),
+          ),
+          GoRoute(
+            path: RouteNames.teacherProfilePath,
+            name: RouteNames.teacherProfile,
+            builder: (context, state) => TeacherProfilePage(
+              teacherId: state.pathParameters['id'] ?? '',
+              initialTeacher: state.extra as Teacher?,
+            ),
+          ),
+        ],
+      );
 
       await tester.pumpWidget(
         BlocProvider<AuthBloc>.value(

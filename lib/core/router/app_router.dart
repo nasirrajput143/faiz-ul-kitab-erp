@@ -55,7 +55,6 @@ class AppRouter {
       case UserRole.admin:
       case UserRole.principal:
       case UserRole.accountant:
-      default:
         return RouteNames.dashboardPath;
     }
   }

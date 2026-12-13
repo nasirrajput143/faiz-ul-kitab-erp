@@ -49,3 +49,8 @@ app.*.map.json
 
 # Local Netlify folder
 .netlify
+
+# Environment / secrets
+.env
+.env.*
+!.env.example

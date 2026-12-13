@@ -5,6 +5,8 @@ import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_mo
 import 'package:faiz_ul_kitab/features/teacher_management/domain/entities/teacher.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/domain/repositories/teacher_repository.dart';
 
+/// Phase 1: remote is the only source of truth when present and its
+/// errors propagate. See StudentRepositoryImpl.
 class TeacherRepositoryImpl implements TeacherRepository {
   final TeacherLocalDataSource localDataSource;
   final TeacherRemoteDataSource? remoteDataSource;
@@ -18,16 +20,10 @@ class TeacherRepositoryImpl implements TeacherRepository {
 
   @override
   Future<List<Teacher>> getTeachers() async {
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteTeachers = await remoteDataSource!.getTeachers();
-        return remoteTeachers;
-      } catch (_) {
-        return await localDataSource.getTeachers();
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.getTeachers();
     }
-    return await localDataSource.getTeachers();
+    return localDataSource.getTeachers();
   }
 
   @override
@@ -43,26 +39,18 @@ class TeacherRepositoryImpl implements TeacherRepository {
       joiningDate: teacher.joiningDate,
       status: teacher.status,
     );
-
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      // Direct remote save — errors are propagated so UI is aware of database failures
+    if (remoteDataSource != null) {
       await remoteDataSource!.addTeacher(model);
+      return;
     }
     await localDataSource.addTeacher(model);
   }
 
   @override
   Future<List<Teacher>> searchTeachers(String query) async {
-    final isOnline = await networkInfo?.isConnected ?? (remoteDataSource != null);
-    if (isOnline && remoteDataSource != null) {
-      try {
-        final remoteResults = await remoteDataSource!.searchTeachers(query);
-        return remoteResults;
-      } catch (_) {
-        return await localDataSource.searchTeachers(query);
-      }
+    if (remoteDataSource != null) {
+      return remoteDataSource!.searchTeachers(query);
     }
-    return await localDataSource.searchTeachers(query);
+    return localDataSource.searchTeachers(query);
   }
 }

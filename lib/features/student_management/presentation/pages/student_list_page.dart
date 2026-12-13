@@ -7,6 +7,7 @@ import 'package:faiz_ul_kitab/features/student_management/data/datasources/stude
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/repositories/student_repository_impl.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
+import 'package:faiz_ul_kitab/features/student_management/domain/repositories/student_repository.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_bloc.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_event.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_state.dart';
@@ -20,18 +21,25 @@ class StudentListPage extends StatelessWidget {
   final String? initialDepartment;
   final String? initialStatus;
 
-  const StudentListPage({super.key, this.initialDepartment, this.initialStatus});
+  /// Optional repository override, used by tests. Defaults to the real
+  /// Supabase-backed repository.
+  final StudentRepository? repository;
+
+  const StudentListPage(
+      {super.key, this.initialDepartment, this.initialStatus, this.repository});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => StudentBloc(
-        repository: StudentRepositoryImpl(
-          localDataSource: StudentLocalDataSourceImpl(),
-          remoteDataSource: StudentRemoteDataSourceImpl(),
-        ),
+        repository: repository ??
+            StudentRepositoryImpl(
+              localDataSource: StudentLocalDataSourceImpl(),
+              remoteDataSource: StudentRemoteDataSourceImpl(),
+            ),
       )..add(LoadStudents()),
-      child: StudentListView(initialDepartment: initialDepartment, initialStatus: initialStatus),
+      child: StudentListView(
+          initialDepartment: initialDepartment, initialStatus: initialStatus),
     );
   }
 }
@@ -40,7 +48,8 @@ class StudentListView extends StatefulWidget {
   final String? initialDepartment;
   final String? initialStatus;
 
-  const StudentListView({super.key, this.initialDepartment, this.initialStatus});
+  const StudentListView(
+      {super.key, this.initialDepartment, this.initialStatus});
 
   @override
   State<StudentListView> createState() => _StudentListViewState();
@@ -153,10 +162,17 @@ class _StudentListViewState extends State<StudentListView> {
             final filteredStudents = state.filteredStudents.where((s) {
               // Department Filter
               if (_selectedDepartment != 'ALL') {
-                if (_selectedDepartment == 'HIFZ' && !_isStudentHifz(s)) return false;
-                if (_selectedDepartment == 'NAZRA' && !s.gradeOrDepartment.toLowerCase().contains('nazra')) return false;
-                if (_selectedDepartment == 'DARS' && !s.gradeOrDepartment.toLowerCase().contains('dars')) return false;
-                if (_selectedDepartment == 'TAJWEED' && !s.gradeOrDepartment.toLowerCase().contains('tajweed')) return false;
+                if (_selectedDepartment == 'HIFZ' && !_isStudentHifz(s))
+                  return false;
+                if (_selectedDepartment == 'NAZRA' &&
+                    !s.gradeOrDepartment.toLowerCase().contains('nazra'))
+                  return false;
+                if (_selectedDepartment == 'DARS' &&
+                    !s.gradeOrDepartment.toLowerCase().contains('dars'))
+                  return false;
+                if (_selectedDepartment == 'TAJWEED' &&
+                    !s.gradeOrDepartment.toLowerCase().contains('tajweed'))
+                  return false;
               }
 
               // Status Filter
@@ -179,14 +195,16 @@ class _StudentListViewState extends State<StudentListView> {
                     // 1. Professional Portal Hero Header
                     const PortalHeroHeader(
                       title: 'Student Management Portal',
-                      subtitle: 'Comprehensive Student Registry & Academic Records',
+                      subtitle:
+                          'Comprehensive Student Registry & Academic Records',
                       roleBadge: 'PORTAL / طلبہ انتظامیہ',
                       icon: Icons.school_rounded,
                     ),
                     const SizedBox(height: 20),
 
                     // 2. Quick Statistics Bar
-                    _buildDirectoryStats(context, theme, totalCount, activeCount, hifzCount, academicCount),
+                    _buildDirectoryStats(context, theme, totalCount,
+                        activeCount, hifzCount, academicCount),
                     const SizedBox(height: 20),
 
                     // 3. 8-Tile Category & Action Shortcuts Matrix
@@ -203,10 +221,15 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'All Students',
                           urduLabel: 'تمام طلباء',
                           icon: Icons.people_alt_rounded,
-                          color: _selectedDepartment == 'ALL' && _statusFilter == 'ALL' ? AppColors.primary : Colors.teal.shade700,
+                          color: _selectedDepartment == 'ALL' &&
+                                  _statusFilter == 'ALL'
+                              ? AppColors.primary
+                              : Colors.teal.shade700,
                           badgeText: '$totalCount',
                           onTap: () {
-                            if ((_selectedDepartment != 'ALL' || _statusFilter != 'ALL') && Navigator.of(context).canPop()) {
+                            if ((_selectedDepartment != 'ALL' ||
+                                    _statusFilter != 'ALL') &&
+                                Navigator.of(context).canPop()) {
                               context.pop();
                             } else {
                               _selectCategory('ALL', status: 'ALL');
@@ -217,11 +240,14 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Hifz Dept',
                           urduLabel: 'شعبہ حفظ',
                           icon: Icons.auto_stories_rounded,
-                          color: _selectedDepartment == 'HIFZ' ? AppColors.accent : const Color(0xFFD4AF37),
+                          color: _selectedDepartment == 'HIFZ'
+                              ? AppColors.accent
+                              : const Color(0xFFD4AF37),
                           badgeText: '$hifzCount',
                           onTap: () {
                             if (_selectedDepartment == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'department': 'HIFZ'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'department': 'HIFZ'});
                             } else {
                               _selectCategory('HIFZ');
                             }
@@ -231,10 +257,13 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Nazra Dept',
                           urduLabel: 'شعبہ ناظرہ',
                           icon: Icons.menu_book_rounded,
-                          color: _selectedDepartment == 'NAZRA' ? Colors.indigo : Colors.indigo.shade600,
+                          color: _selectedDepartment == 'NAZRA'
+                              ? Colors.indigo
+                              : Colors.indigo.shade600,
                           onTap: () {
                             if (_selectedDepartment == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'department': 'NAZRA'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'department': 'NAZRA'});
                             } else {
                               _selectCategory('NAZRA');
                             }
@@ -244,10 +273,13 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Dars-e-Nizami',
                           urduLabel: 'درسِ نظامی',
                           icon: Icons.import_contacts_rounded,
-                          color: _selectedDepartment == 'DARS' ? Colors.purple : Colors.purple.shade700,
+                          color: _selectedDepartment == 'DARS'
+                              ? Colors.purple
+                              : Colors.purple.shade700,
                           onTap: () {
                             if (_selectedDepartment == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'department': 'DARS'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'department': 'DARS'});
                             } else {
                               _selectCategory('DARS');
                             }
@@ -257,10 +289,13 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Tajweed',
                           urduLabel: 'تجوید و قرات',
                           icon: Icons.record_voice_over_rounded,
-                          color: _selectedDepartment == 'TAJWEED' ? Colors.blue : Colors.blue.shade700,
+                          color: _selectedDepartment == 'TAJWEED'
+                              ? Colors.blue
+                              : Colors.blue.shade700,
                           onTap: () {
                             if (_selectedDepartment == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'department': 'TAJWEED'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'department': 'TAJWEED'});
                             } else {
                               _selectCategory('TAJWEED');
                             }
@@ -270,11 +305,14 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Active Students',
                           urduLabel: 'فعال طلباء',
                           icon: Icons.check_circle_rounded,
-                          color: _statusFilter == 'ACTIVE' ? Colors.green.shade800 : Colors.green.shade600,
+                          color: _statusFilter == 'ACTIVE'
+                              ? Colors.green.shade800
+                              : Colors.green.shade600,
                           badgeText: '$activeCount',
                           onTap: () {
                             if (_statusFilter == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'status': 'ACTIVE'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'status': 'ACTIVE'});
                             } else {
                               _selectCategory('ALL', status: 'ACTIVE');
                             }
@@ -284,11 +322,14 @@ class _StudentListViewState extends State<StudentListView> {
                           label: 'Inactive',
                           urduLabel: 'غیر فعال',
                           icon: Icons.pause_circle_rounded,
-                          color: _statusFilter == 'INACTIVE' ? Colors.red.shade800 : Colors.red.shade600,
+                          color: _statusFilter == 'INACTIVE'
+                              ? Colors.red.shade800
+                              : Colors.red.shade600,
                           badgeText: '${totalCount - activeCount}',
                           onTap: () {
                             if (_statusFilter == 'ALL') {
-                              context.pushNamed(RouteNames.studentsList, queryParameters: {'status': 'INACTIVE'});
+                              context.pushNamed(RouteNames.studentsList,
+                                  queryParameters: {'status': 'INACTIVE'});
                             } else {
                               _selectCategory('ALL', status: 'INACTIVE');
                             }
@@ -301,7 +342,8 @@ class _StudentListViewState extends State<StudentListView> {
                           color: AppColors.primary,
                           onTap: () async {
                             final bloc = context.read<StudentBloc>();
-                            await context.pushNamed(RouteNames.studentAdmission);
+                            await context
+                                .pushNamed(RouteNames.studentAdmission);
                             bloc.add(LoadStudents());
                           },
                         ),
@@ -319,9 +361,12 @@ class _StudentListViewState extends State<StudentListView> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (_selectedDepartment != 'ALL' || _statusFilter != 'ALL' || _searchController.text.isNotEmpty)
+                        if (_selectedDepartment != 'ALL' ||
+                            _statusFilter != 'ALL' ||
+                            _searchController.text.isNotEmpty)
                           TextButton.icon(
-                            icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                            icon: const Icon(Icons.filter_alt_off_rounded,
+                                size: 16),
                             label: const Text('Reset Filter'),
                             onPressed: _clearFilters,
                           ),
@@ -333,20 +378,25 @@ class _StudentListViewState extends State<StudentListView> {
                     TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: 'Search by name, roll #, father name, or phone...',
+                        hintText:
+                            'Search by name, roll #, father name, or phone...',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear_rounded),
                                 onPressed: () {
                                   _searchController.clear();
-                                  context.read<StudentBloc>().add(const SearchStudents(''));
+                                  context
+                                      .read<StudentBloc>()
+                                      .add(const SearchStudents(''));
                                   setState(() {});
                                 },
                               )
                             : null,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                       ),
                       onChanged: (query) {
                         context.read<StudentBloc>().add(SearchStudents(query));
@@ -357,7 +407,8 @@ class _StudentListViewState extends State<StudentListView> {
 
                     // Current Active Filter Tag
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: theme.primaryColor.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(8),
@@ -367,11 +418,15 @@ class _StudentListViewState extends State<StudentListView> {
                         children: [
                           Text(
                             'Active Filter: $_selectedDepartment • Status: $_statusFilter',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: theme.primaryColor),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: theme.primaryColor),
                           ),
                           Text(
                             'Found: ${filteredStudents.length} Students',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ],
                       ),
@@ -386,11 +441,15 @@ class _StudentListViewState extends State<StudentListView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.person_search_rounded, size: 48, color: Colors.grey.shade400),
+                              Icon(Icons.person_search_rounded,
+                                  size: 48, color: Colors.grey.shade400),
                               const SizedBox(height: 12),
-                              const Text('No students found for current section.'),
+                              const Text(
+                                  'No students found for current section.'),
                               const SizedBox(height: 8),
-                              TextButton(onPressed: _clearFilters, child: const Text('Show All Students')),
+                              TextButton(
+                                  onPressed: _clearFilters,
+                                  child: const Text('Show All Students')),
                             ],
                           ),
                         ),
@@ -494,9 +553,12 @@ class _StudentListViewState extends State<StudentListView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+        Text(label,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
       ],
     );
   }

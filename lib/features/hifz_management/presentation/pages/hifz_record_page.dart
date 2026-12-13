@@ -10,7 +10,7 @@ import 'package:faiz_ul_kitab/features/hifz_management/domain/entities/hifz_reco
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_bloc.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_event.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/bloc/hifz_state.dart';
-import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_local_datasource.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 
 class HifzRecordPage extends StatelessWidget {
@@ -39,7 +39,7 @@ class HifzRecordView extends StatefulWidget {
 class _HifzRecordViewState extends State<HifzRecordView> {
   final _formKey = GlobalKey<FormState>();
 
-  final StudentLocalDataSource _studentDataSource = StudentLocalDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
   List<StudentModel> _students = [];
   StudentModel? _selectedStudent;
 
@@ -59,7 +59,17 @@ class _HifzRecordViewState extends State<HifzRecordView> {
   }
 
   Future<void> _loadStudents() async {
-    final list = await _studentDataSource.getStudents();
+    final List<StudentModel> list;
+    try {
+      list = await _studentDataSource.getStudents();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load students: $e'), backgroundColor: Colors.red),
+        );
+      }
+      return;
+    }
     if (mounted) {
       setState(() {
         _students = list;

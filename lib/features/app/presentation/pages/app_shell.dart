@@ -24,7 +24,6 @@ class AppShell extends StatelessWidget {
         case UserRole.admin:
         case UserRole.principal:
         case UserRole.accountant:
-        default:
           return RouteNames.dashboardPath;
       }
     }
