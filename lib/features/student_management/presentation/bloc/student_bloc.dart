@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/repositories/student_repository.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_event.dart';
@@ -23,7 +24,7 @@ class StudentBloc extends Bloc<StudentEvent, StudentState> {
         filteredStudents: _allStudents,
       ));
     } catch (e) {
-      emit(StudentError('Failed to load students: ${e.toString()}'));
+      emit(StudentError(friendlyErrorMessage(e, action: 'load students')));
     }
   }
 
@@ -52,7 +53,8 @@ class StudentBloc extends Bloc<StudentEvent, StudentState> {
       _allStudents = await repository.getStudents();
       emit(StudentAdmissionSuccess(event.student));
     } catch (e) {
-      emit(StudentError('Failed to submit student admission: ${e.toString()}'));
+      emit(StudentError(
+          friendlyErrorMessage(e, action: 'submit the admission')));
     }
   }
 }

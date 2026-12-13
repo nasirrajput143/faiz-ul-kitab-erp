@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -18,8 +18,10 @@ class TeacherDiaryEntryPage extends StatefulWidget {
 
 class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
   final DiaryRemoteDataSource _diaryDataSource = DiaryRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
 
   final _formKey = GlobalKey<FormState>();
   final _subjectController = TextEditingController(text: 'Sabaq Daur (Quran)');
@@ -93,8 +95,12 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
         date: DateTime.now(),
         classwork: _classworkController.text.trim(),
         homework: _homeworkController.text.trim(),
-        teacherRemarks: _remarksController.text.trim().isEmpty ? null : _remarksController.text.trim(),
-        instructions: _instructionsController.text.trim().isEmpty ? null : _instructionsController.text.trim(),
+        teacherRemarks: _remarksController.text.trim().isEmpty
+            ? null
+            : _remarksController.text.trim(),
+        instructions: _instructionsController.text.trim().isEmpty
+            ? null
+            : _instructionsController.text.trim(),
         isCompleted: false,
       );
 
@@ -139,7 +145,8 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Card(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       elevation: 1.5,
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -148,7 +155,8 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                           children: [
                             const Text(
                               'Select Student / طالب علم منتخب کریں',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 10),
                             DropdownButtonFormField<StudentModel>(
@@ -156,10 +164,12 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                               items: _students.map((s) {
                                 return DropdownMenuItem(
                                   value: s,
-                                  child: Text('${s.fullName} (${s.rollNumber})'),
+                                  child:
+                                      Text('${s.fullName} (${s.rollNumber})'),
                                 );
                               }).toList(),
-                              onChanged: (val) => setState(() => _selectedStudent = val),
+                              onChanged: (val) =>
+                                  setState(() => _selectedStudent = val),
                               decoration: const InputDecoration(
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.person_rounded),
@@ -170,9 +180,9 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
                     Card(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       elevation: 1.5,
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -181,7 +191,8 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                           children: [
                             const Text(
                               'Task Details / روزنامچہ و اسباق کی تفصیل',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -191,7 +202,8 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.menu_book_rounded),
                               ),
-                              validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
@@ -202,18 +214,21 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.edit_note_rounded),
                               ),
-                              validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
                               controller: _homeworkController,
                               maxLines: 3,
                               decoration: const InputDecoration(
-                                labelText: 'Homework / گھر کا کام (سبق و یادداشت)',
+                                labelText:
+                                    'Homework / گھر کا کام (سبق و یادداشت)',
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.home_work_rounded),
                               ),
-                              validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
@@ -229,7 +244,6 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -237,13 +251,20 @@ class _TeacherDiaryEntryPageState extends State<TeacherDiaryEntryPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: _isSubmitting ? null : _submitDiary,
                         icon: _isSubmitting
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2))
                             : const Icon(Icons.check_circle_rounded),
-                        label: Text(_isSubmitting ? 'Saving...' : 'Save Diary / روزنامچہ درج کریں'),
+                        label: Text(_isSubmitting
+                            ? 'Saving...'
+                            : 'Save Diary / روزنامچہ درج کریں'),
                       ),
                     ),
                   ],

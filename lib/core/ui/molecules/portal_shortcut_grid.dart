@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 
 class ShortcutItem {
@@ -105,7 +105,8 @@ class PortalShortcutGrid extends StatelessWidget {
                         Text(
                           item.urduLabel!,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
+                            color: theme.textTheme.bodySmall?.color
+                                ?.withOpacity(0.7),
                             fontSize: 11,
                           ),
                           textAlign: TextAlign.center,
@@ -120,7 +121,8 @@ class PortalShortcutGrid extends StatelessWidget {
                       top: 0,
                       right: 0,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: AppColors.accent,
                           borderRadius: BorderRadius.circular(10),

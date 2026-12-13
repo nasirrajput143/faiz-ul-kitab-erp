@@ -53,7 +53,8 @@ class FakeStudentRemoteDataSource implements StudentRemoteDataSource {
   }
 
   @override
-  Future<StudentModel?> getStudentByUserId(String userId) async => storedStudent;
+  Future<StudentModel?> getStudentByUserId(String userId) async =>
+      storedStudent;
 
   @override
   Future<List<StudentModel>> getStudents() async => [storedStudent];
@@ -84,7 +85,9 @@ void main() {
   });
 
   group('Student Profile Edit & Active/Inactive Management Tests', () {
-    testWidgets('Admin can edit student basic info and preserve ID & admissionDate', (tester) async {
+    testWidgets(
+        'Admin can edit student basic info and preserve ID & admissionDate',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -133,7 +136,8 @@ void main() {
 
       expect(fakeDataSource.updateCalls, equals(1));
       expect(fakeDataSource.storedStudent.id, equals('uuid-huzaifa-010'));
-      expect(fakeDataSource.storedStudent.admissionDate, equals(DateTime(2026, 11, 20)));
+      expect(fakeDataSource.storedStudent.admissionDate,
+          equals(DateTime(2026, 11, 20)));
       expect(fakeDataSource.storedStudent.fullName, equals('Huzaifa Nasir'));
       expect(fakeDataSource.storedStudent.guardianPhone, equals('03217654321'));
       expect(fakeDataSource.storedStudent.isHifzStudent, isTrue);
@@ -145,7 +149,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Admin can toggle Active -> Inactive -> Active with confirmation', (tester) async {
+    testWidgets(
+        'Admin can toggle Active -> Inactive -> Active with confirmation',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -203,7 +209,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Unauthorized roles (student/teacher) cannot see Edit or Status controls', (tester) async {
+    testWidgets(
+        'Unauthorized roles (student/teacher) cannot see Edit or Status controls',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

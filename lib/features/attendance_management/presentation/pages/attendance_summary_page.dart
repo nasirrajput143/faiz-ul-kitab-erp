@@ -141,7 +141,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
           LoadDailyRoster(
             _selectedDate,
             type: type,
-            department: _selectedDepartment == 'ALL' ? null : _selectedDepartment,
+            department:
+                _selectedDepartment == 'ALL' ? null : _selectedDepartment,
           ),
         );
   }
@@ -184,7 +185,9 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                     LoadDailyRoster(
                       _selectedDate,
                       type: _selectedType,
-                      department: _selectedDepartment == 'ALL' ? null : _selectedDepartment,
+                      department: _selectedDepartment == 'ALL'
+                          ? null
+                          : _selectedDepartment,
                     ),
                   );
             },
@@ -205,7 +208,9 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                       LoadDailyRoster(
                         _selectedDate,
                         type: _selectedType,
-                        department: _selectedDepartment == 'ALL' ? null : _selectedDepartment,
+                        department: _selectedDepartment == 'ALL'
+                            ? null
+                            : _selectedDepartment,
                       ),
                     );
               },
@@ -237,8 +242,9 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
             }
 
             final totalTracked = roster.length;
-            final attendancePercent =
-                totalTracked > 0 ? ((present + lateCount) / totalTracked * 100) : 0.0;
+            final attendancePercent = totalTracked > 0
+                ? ((present + lateCount) / totalTracked * 100)
+                : 0.0;
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -246,7 +252,9 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                       LoadDailyRoster(
                         _selectedDate,
                         type: _selectedType,
-                        department: _selectedDepartment == 'ALL' ? null : _selectedDepartment,
+                        department: _selectedDepartment == 'ALL'
+                            ? null
+                            : _selectedDepartment,
                       ),
                     );
               },
@@ -259,7 +267,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                     // 1. Portal Hero Header
                     const PortalHeroHeader(
                       title: 'Attendance Management Hub',
-                      subtitle: 'Daily Roster, Leaves, Roll-Calls & Attendance Trends',
+                      subtitle:
+                          'Daily Roster, Leaves, Roll-Calls & Attendance Trends',
                       roleBadge: 'PORTAL / شعبہ حاضری',
                       icon: Icons.fact_check_rounded,
                     ),
@@ -268,9 +277,11 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                     // Filter Controls: Segment Toggle & Department Dropdown
                     Card(
                       elevation: 1,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14.0, vertical: 10.0),
                         child: Row(
                           children: [
                             Expanded(
@@ -289,7 +300,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                                   ),
                                 ],
                                 selected: {_selectedType},
-                                onSelectionChanged: (set) => _onTypeChanged(set.first),
+                                onSelectionChanged: (set) =>
+                                    _onTypeChanged(set.first),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -299,10 +311,10 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                                 value: _selectedDepartment,
                                 isExpanded: true,
                                 decoration: InputDecoration(
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                                  border:
-                                      OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 8, horizontal: 10),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
                                   isDense: true,
                                 ),
                                 items: _departments.map((dept) {
@@ -336,7 +348,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                           ),
                         ),
                         TextButton.icon(
-                          icon: const Icon(Icons.calendar_today_rounded, size: 14),
+                          icon: const Icon(Icons.calendar_today_rounded,
+                              size: 14),
                           label: const Text('Change Date'),
                           onPressed: () => _pickDate(context),
                         ),
@@ -358,7 +371,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                     // 3. Operational Shortcuts Grid
                     Text(
                       'Attendance Operations & Sections / شعبہ جاتی خدمات',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     PortalShortcutGrid(
@@ -369,7 +383,8 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                             urduLabel: 'حاضری اندراج',
                             icon: Icons.how_to_reg_rounded,
                             color: AppColors.primary,
-                            onTap: () => context.pushNamed(RouteNames.markAttendance),
+                            onTap: () =>
+                                context.pushNamed(RouteNames.markAttendance),
                           ),
                         ShortcutItem(
                           label: 'Present Roster',
@@ -421,14 +436,16 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                           urduLabel: 'اساتذہ ڈائریکٹری',
                           icon: Icons.badge_rounded,
                           color: Colors.indigo.shade600,
-                          onTap: () => context.pushNamed(RouteNames.teachersList),
+                          onTap: () =>
+                              context.pushNamed(RouteNames.teachersList),
                         ),
                         ShortcutItem(
                           label: 'Reports & Analytics',
                           urduLabel: 'حاضری رپورٹس',
                           icon: Icons.analytics_rounded,
                           color: Colors.teal.shade700,
-                          onTap: () => context.pushNamed(RouteNames.reportsOverview),
+                          onTap: () =>
+                              context.pushNamed(RouteNames.reportsOverview),
                         ),
                       ],
                     ),
@@ -437,17 +454,20 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
                     // 4. Detailed Status Breakdown Card
                     Text(
                       'Daily Attendance Status / یومیہ خلاصہ',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     Card(
                       elevation: 1.5,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       child: Padding(
                         padding: const EdgeInsets.all(18.0),
                         child: Column(
                           children: [
-                            _buildStatRow('Total Persons Tracked', '$totalTracked', theme),
+                            _buildStatRow('Total Persons Tracked',
+                                '$totalTracked', theme),
                             const Divider(height: 20),
                             _buildStatRow('Present (حاضر)', '$present', theme,
                                 color: Colors.green.shade700),
@@ -519,9 +539,12 @@ class _AttendanceSummaryViewState extends State<AttendanceSummaryView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+        Text(label,
+            style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
       ],
     );
   }

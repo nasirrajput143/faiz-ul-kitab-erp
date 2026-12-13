@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/export/csv_export.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
+import 'package:faiz_ul_kitab/core/utils/phone_utils.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -31,8 +38,15 @@ class FeeVoucherListPage extends StatelessWidget {
   }
 }
 
-class FeeVoucherListView extends StatelessWidget {
+class FeeVoucherListView extends StatefulWidget {
   const FeeVoucherListView({super.key});
+
+  @override
+  State<FeeVoucherListView> createState() => _FeeVoucherListViewState();
+}
+
+class _FeeVoucherListViewState extends State<FeeVoucherListView> {
+  String _searchQuery = '';
 
   static const _monthNames = [
     'January',
@@ -79,36 +93,27 @@ class FeeVoucherListView extends StatelessWidget {
                 TextFormField(
                   controller: nameController,
                   decoration: const InputDecoration(labelText: 'Student Name'),
-                  validator: (val) => val == null || val.trim().isEmpty
-                      ? 'Please enter student name'
-                      : null,
+                  validator: (val) =>
+                      requiredFieldValidator(val, label: 'Student name'),
                 ),
                 TextFormField(
                   controller: rollController,
                   decoration: const InputDecoration(labelText: 'Roll Number'),
-                  validator: (val) => val == null || val.trim().isEmpty
-                      ? 'Please enter roll number'
-                      : null,
+                  validator: (val) =>
+                      requiredFieldValidator(val, label: 'Roll number'),
                 ),
                 TextFormField(
                   controller: monthController,
                   decoration: const InputDecoration(labelText: 'Month'),
-                  validator: (val) => val == null || val.trim().isEmpty
-                      ? 'Please enter month'
-                      : null,
+                  validator: (val) =>
+                      requiredFieldValidator(val, label: 'Month'),
                 ),
                 TextFormField(
                   controller: amountController,
                   decoration:
-                      const InputDecoration(labelText: 'Total Amount (Rs.)'),
+                      const InputDecoration(labelText: 'Total Amount (PKR)'),
                   keyboardType: TextInputType.number,
-                  validator: (val) {
-                    final amount = double.tryParse(val?.trim() ?? '');
-                    if (amount == null || amount <= 0) {
-                      return 'Please enter a valid amount';
-                    }
-                    return null;
-                  },
+                  validator: (val) => positiveAmountValidator(val),
                 ),
                 TextFormField(
                   controller: dueDateController,
@@ -176,6 +181,67 @@ class FeeVoucherListView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Phase 5: WhatsApp click-to-chat fee reminder. The voucher itself
+  /// has no phone number, so the guardian phone is fetched from the
+  /// student record (by student id, falling back to roll number), the
+  /// number is normalized to 923xx…, and wa.me opens with an Urdu
+  /// message naming the student, month and amount due.
+  Future<void> _sendWhatsAppReminder(
+      BuildContext context, FeeVoucher voucher) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final studentDataSource = StudentRemoteDataSourceImpl();
+      StudentModel? student;
+      if (voucher.studentId.trim().isNotEmpty) {
+        student =
+            await studentDataSource.getStudentById(voucher.studentId.trim());
+      }
+      student ??=
+          await studentDataSource.getStudentById(voucher.rollNumber.trim());
+
+      final uri = buildWhatsAppUri(
+        phone: student?.guardianPhone,
+        message: feeReminderMessage(
+          studentName: voucher.studentName,
+          month: voucher.month,
+          amountDue: voucher.remainingAmount,
+        ),
+      );
+      if (uri == null) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'سرپرست کا درست موبائل نمبر موجود نہیں ہے۔ '
+              'Guardian mobile number is missing or invalid for this student.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'واٹس ایپ نہیں کھل سکا۔ WhatsApp could not be opened.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+              friendlyErrorMessage(e, action: 'open the WhatsApp reminder')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -259,9 +325,17 @@ class FeeVoucherListView extends StatelessWidget {
               }
 
               if (state is FinanceOverviewLoaded) {
-                final vouchers = state.vouchers;
+                final query = _searchQuery.trim().toLowerCase();
+                final vouchers = query.isEmpty
+                    ? state.vouchers
+                    : state.vouchers.where((v) {
+                        return v.studentName.toLowerCase().contains(query) ||
+                            v.rollNumber.toLowerCase().contains(query) ||
+                            v.month.toLowerCase().contains(query) ||
+                            v.status.name.contains(query);
+                      }).toList();
 
-                if (vouchers.isEmpty) {
+                if (state.vouchers.isEmpty) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24.0),
@@ -289,149 +363,204 @@ class FeeVoucherListView extends StatelessWidget {
                   );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16.0),
-                  itemCount: vouchers.length,
-                  itemBuilder: (context, index) {
-                    final v = vouchers[index];
-                    final isPaid = v.status == FeeStatus.paid;
-                    final isPartial = v.status == FeeStatus.partial;
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: TextField(
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Search by name, roll number, month or status / تلاش کریں',
+                          prefixIcon: Icon(Icons.search_rounded),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                      ),
+                    ),
+                    if (vouchers.isEmpty)
+                      const Expanded(
+                        child: Center(
+                          child: Text(
+                            'No vouchers match your search / تلاش سے کوئی واؤچر نہیں ملا',
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.all(16.0),
+                          itemCount: vouchers.length,
+                          itemBuilder: (context, index) {
+                            final v = vouchers[index];
+                            final isPaid = v.status == FeeStatus.paid;
+                            final isPartial = v.status == FeeStatus.partial;
 
-                    return Card(
-                      elevation: 1.5,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        v.studentName,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                                fontWeight: FontWeight.bold),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Roll No: ${v.rollNumber} • ${v.month}',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                                color: Colors.grey.shade600),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: isPaid
-                                        ? Colors.green.shade100
-                                        : (isPartial
-                                            ? Colors.amber.shade100
-                                            : Colors.red.shade100),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    v.status.name.toUpperCase(),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: isPaid
-                                          ? Colors.green.shade900
-                                          : (isPartial
-                                              ? Colors.amber.shade900
-                                              : Colors.red.shade900),
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                if (canManage)
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    tooltip: 'Delete voucher',
-                                    onPressed: () =>
-                                        _confirmDeleteVoucher(context, v),
-                                  ),
-                              ],
-                            ),
-                            const Divider(height: 20),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
+                            return Card(
+                              elevation: 1.5,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Total Amount',
-                                        style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 11)),
-                                    Text(
-                                      'PKR ${v.totalAmount.toStringAsFixed(0)}',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                v.studentName,
+                                                style: theme
+                                                    .textTheme.titleMedium
+                                                    ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.bold),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'Roll No: ${v.rollNumber} • ${v.month}',
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                        color: Colors
+                                                            .grey.shade600),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: isPaid
+                                                ? Colors.green.shade100
+                                                : (isPartial
+                                                    ? Colors.amber.shade100
+                                                    : Colors.red.shade100),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            v.status.name.toUpperCase(),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: isPaid
+                                                  ? Colors.green.shade900
+                                                  : (isPartial
+                                                      ? Colors.amber.shade900
+                                                      : Colors.red.shade900),
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        if (canManage)
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                color: Colors.red),
+                                            tooltip: 'Delete voucher',
+                                            onPressed: () =>
+                                                _confirmDeleteVoucher(
+                                                    context, v),
+                                          ),
+                                      ],
+                                    ),
+                                    const Divider(height: 20),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Total Amount',
+                                                style: TextStyle(
+                                                    color: Colors.grey.shade600,
+                                                    fontSize: 11)),
+                                            Text(
+                                              formatPkr(v.totalAmount),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 14),
+                                            ),
+                                          ],
+                                        ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Paid Amount',
+                                                style: TextStyle(
+                                                    color: Colors.grey.shade600,
+                                                    fontSize: 11)),
+                                            Text(
+                                              formatPkr(v.paidAmount),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                                color: Colors.green.shade800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Due / Balance',
+                                                style: TextStyle(
+                                                    color: Colors.grey.shade600,
+                                                    fontSize: 11)),
+                                            Text(
+                                              formatPkr(
+                                                  v.totalAmount - v.paidAmount),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                                color: (v.totalAmount -
+                                                            v.paidAmount) >
+                                                        0
+                                                    ? Colors.red.shade800
+                                                    : Colors.grey.shade700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (canManage && v.remainingAmount > 0)
+                                          IconButton(
+                                            icon: const Icon(Icons.chat_rounded,
+                                                color: Color(0xFF25D366)),
+                                            tooltip:
+                                                'WhatsApp fee reminder / واٹس ایپ یاددہانی',
+                                            onPressed: () =>
+                                                _sendWhatsAppReminder(
+                                                    context, v),
+                                          ),
+                                        PrintShareMenu(
+                                          tooltip: 'Print / share receipt',
+                                          onPrint: () =>
+                                              printFeeReceipt(context, v),
+                                          onShare: () =>
+                                              shareFeeReceipt(context, v),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Paid Amount',
-                                        style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 11)),
-                                    Text(
-                                      'PKR ${v.paidAmount.toStringAsFixed(0)}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color: Colors.green.shade800,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Due / Balance',
-                                        style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 11)),
-                                    Text(
-                                      'PKR ${(v.totalAmount - v.paidAmount).toStringAsFixed(0)}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color:
-                                            (v.totalAmount - v.paidAmount) > 0
-                                                ? Colors.red.shade800
-                                                : Colors.grey.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                PrintShareMenu(
-                                  tooltip: 'Print / share receipt',
-                                  onPrint: () => printFeeReceipt(context, v),
-                                  onShare: () => shareFeeReceipt(context, v),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            );
+                          },
                         ),
                       ),
-                    );
-                  },
+                  ],
                 );
               }
 

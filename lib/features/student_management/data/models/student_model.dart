@@ -66,7 +66,8 @@ class StudentModel extends Student {
       'admission_date': admissionDate.toIso8601String(),
       'is_active': isActive,
     };
-    final uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    final uuidRegex = RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
     if (uuidRegex.hasMatch(id)) {
       map['id'] = id;
     }

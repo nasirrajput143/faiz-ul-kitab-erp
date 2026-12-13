@@ -21,8 +21,7 @@ void main() {
       );
     });
 
-    test('submitAttendance throws when Supabase is not initialized',
-        () async {
+    test('submitAttendance throws when Supabase is not initialized', () async {
       final sampleRecord = AttendanceRecordModel(
         id: '123e4567-e89b-12d3-a456-426614174000',
         personId: '987fcdeb-51a2-43d7-9012-345678901234',

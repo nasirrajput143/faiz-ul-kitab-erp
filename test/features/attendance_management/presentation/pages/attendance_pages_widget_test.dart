@@ -16,7 +16,8 @@ void main() {
   }
 
   group('MarkAttendancePage Widget Tests', () {
-    testWidgets('renders search, department, chips, roster and save button', (tester) async {
+    testWidgets('renders search, department, chips, roster and save button',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -24,30 +25,31 @@ void main() {
 
       final repo = AttendanceRepositoryImpl(
         localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
-        AttendanceRecordModel(
-          id: 'att_1',
-          personId: 'std_1',
-          name: 'Muhammad Ali',
-          rollOrEmployeeNumber: 'FK-2026-001',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.present,
-          departmentOrGrade: 'Hifz Department',
-        ),
-        AttendanceRecordModel(
-          id: 'att_2',
-          personId: 'std_2',
-          name: 'Usman Ghani',
-          rollOrEmployeeNumber: 'FK-2026-002',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.absent,
-          departmentOrGrade: 'Dars-e-Nizami',
-        ),
-      ]),
+          AttendanceRecordModel(
+            id: 'att_1',
+            personId: 'std_1',
+            name: 'Muhammad Ali',
+            rollOrEmployeeNumber: 'FK-2026-001',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.present,
+            departmentOrGrade: 'Hifz Department',
+          ),
+          AttendanceRecordModel(
+            id: 'att_2',
+            personId: 'std_2',
+            name: 'Usman Ghani',
+            rollOrEmployeeNumber: 'FK-2026-002',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.absent,
+            departmentOrGrade: 'Dars-e-Nizami',
+          ),
+        ]),
       );
 
-      await tester.pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
+      await tester
+          .pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
       await tester.pumpAndSettle();
 
       // Check header and controls
@@ -64,7 +66,8 @@ void main() {
       expect(find.text('Save Attendance Roster / محفوظ کریں'), findsOneWidget);
     });
 
-    testWidgets('allows searching and toggling status in AttendanceTileWidget', (tester) async {
+    testWidgets('allows searching and toggling status in AttendanceTileWidget',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -72,30 +75,31 @@ void main() {
 
       final repo = AttendanceRepositoryImpl(
         localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
-        AttendanceRecordModel(
-          id: 'att_1',
-          personId: 'std_1',
-          name: 'Muhammad Ali',
-          rollOrEmployeeNumber: 'FK-2026-001',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.present,
-          departmentOrGrade: 'Hifz Department',
-        ),
-        AttendanceRecordModel(
-          id: 'att_2',
-          personId: 'std_2',
-          name: 'Usman Ghani',
-          rollOrEmployeeNumber: 'FK-2026-002',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.absent,
-          departmentOrGrade: 'Dars-e-Nizami',
-        ),
-      ]),
+          AttendanceRecordModel(
+            id: 'att_1',
+            personId: 'std_1',
+            name: 'Muhammad Ali',
+            rollOrEmployeeNumber: 'FK-2026-001',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.present,
+            departmentOrGrade: 'Hifz Department',
+          ),
+          AttendanceRecordModel(
+            id: 'att_2',
+            personId: 'std_2',
+            name: 'Usman Ghani',
+            rollOrEmployeeNumber: 'FK-2026-002',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.absent,
+            departmentOrGrade: 'Dars-e-Nizami',
+          ),
+        ]),
       );
 
-      await tester.pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
+      await tester
+          .pumpWidget(createTestWidget(MarkAttendancePage(repository: repo)));
       await tester.pumpAndSettle();
 
       // Type in search box
@@ -121,7 +125,9 @@ void main() {
   });
 
   group('AttendanceSummaryPage Widget Tests', () {
-    testWidgets('renders portal header, stats bar, shortcut grid, and status card', (tester) async {
+    testWidgets(
+        'renders portal header, stats bar, shortcut grid, and status card',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -129,36 +135,38 @@ void main() {
 
       final repo = AttendanceRepositoryImpl(
         localDataSource: AttendanceLocalDataSourceImpl(initialRecords: [
-        AttendanceRecordModel(
-          id: 'att_1',
-          personId: 'std_1',
-          name: 'Muhammad Ali',
-          rollOrEmployeeNumber: 'FK-2026-001',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.present,
-          departmentOrGrade: 'Hifz Department',
-        ),
-        AttendanceRecordModel(
-          id: 'att_2',
-          personId: 'std_2',
-          name: 'Usman Ghani',
-          rollOrEmployeeNumber: 'FK-2026-002',
-          type: 'student',
-          date: DateTime.now(),
-          status: AttendanceStatus.absent,
-          departmentOrGrade: 'Dars-e-Nizami',
-        ),
-      ]),
+          AttendanceRecordModel(
+            id: 'att_1',
+            personId: 'std_1',
+            name: 'Muhammad Ali',
+            rollOrEmployeeNumber: 'FK-2026-001',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.present,
+            departmentOrGrade: 'Hifz Department',
+          ),
+          AttendanceRecordModel(
+            id: 'att_2',
+            personId: 'std_2',
+            name: 'Usman Ghani',
+            rollOrEmployeeNumber: 'FK-2026-002',
+            type: 'student',
+            date: DateTime.now(),
+            status: AttendanceStatus.absent,
+            departmentOrGrade: 'Dars-e-Nizami',
+          ),
+        ]),
       );
 
-      await tester.pumpWidget(createTestWidget(AttendanceSummaryPage(repository: repo)));
+      await tester.pumpWidget(
+          createTestWidget(AttendanceSummaryPage(repository: repo)));
       await tester.pumpAndSettle();
 
       expect(find.text('Attendance Management Hub'), findsOneWidget);
       expect(find.text('Total Tracked'), findsOneWidget);
       expect(find.text('Overall Attendance Rate'), findsOneWidget);
-      expect(find.text('Daily Attendance Status / یومیہ خلاصہ'), findsOneWidget);
+      expect(
+          find.text('Daily Attendance Status / یومیہ خلاصہ'), findsOneWidget);
       expect(find.text('Present (حاضر)'), findsOneWidget);
       expect(find.text('Absent (غیر حاضر)'), findsOneWidget);
     });

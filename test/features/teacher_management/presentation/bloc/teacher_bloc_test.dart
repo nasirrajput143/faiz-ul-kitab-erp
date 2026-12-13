@@ -39,7 +39,8 @@ void main() {
     expect(teacherBloc.state, equals(TeacherInitial()));
   });
 
-  test('should emit [TeacherLoading, TeacherLoaded] when LoadTeachers is added', () async {
+  test('should emit [TeacherLoading, TeacherLoaded] when LoadTeachers is added',
+      () async {
     final expectedStates = [
       TeacherLoading(),
       isA<TeacherLoaded>().having(

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:faiz_ul_kitab/features/attendance_management/data/models/attendance_record_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
@@ -192,7 +194,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage =
+              friendlyErrorMessage(e, action: 'load the student profile');
           _isLoading = false;
         });
       }
@@ -237,7 +240,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to update student: ${e.toString()}'),
+          content: Text(friendlyErrorMessage(e, action: 'update the student')),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -673,8 +676,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   ],
                 ),
                 TextButton(
-                  onPressed: () =>
-                      context.pushNamed(RouteNames.academicResults),
+                  onPressed: () => context.pushNamed(RouteNames.academicResults,
+                      extra: _student),
                   child: const Text('View All'),
                 ),
               ],
@@ -881,7 +884,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => context.pushNamed(RouteNames.studentDiary),
+                  onPressed: () => context.pushNamed(RouteNames.studentDiary,
+                      extra: _student),
                   child: const Text('Open Diary'),
                 ),
               ],
@@ -1155,25 +1159,22 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
                 TextFormField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(labelText: 'Full Name'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Full Name is required'
-                      : null,
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Full Name'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _fatherCtrl,
                   decoration: const InputDecoration(labelText: 'Father Name'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Father Name is required'
-                      : null,
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Father Name'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _rollCtrl,
                   decoration: const InputDecoration(labelText: 'Roll Number'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Roll Number is required'
-                      : null,
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Roll Number'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -1189,18 +1190,15 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
                       });
                     }
                   },
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Department is required'
-                      : null,
+                  validator: (v) =>
+                      requiredFieldValidator(v, label: 'Department'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _phoneCtrl,
                   decoration:
                       const InputDecoration(labelText: 'Guardian Phone'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Phone is required'
-                      : null,
+                  validator: (v) => pakistaniPhoneValidator(v),
                 ),
                 const SizedBox(height: 12),
                 SwitchListTile(

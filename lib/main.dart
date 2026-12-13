@@ -26,7 +26,8 @@ void main() async {
   }
 
   final authRepository = AuthRepositoryImpl(
-    remoteDataSource: AuthRemoteDataSourceImpl(supabaseService: supabaseService),
+    remoteDataSource:
+        AuthRemoteDataSourceImpl(supabaseService: supabaseService),
   );
 
   runApp(FaizUlKitabApp(authRepository: authRepository));

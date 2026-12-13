@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
 import 'package:faiz_ul_kitab/features/student_management/data/datasources/student_local_datasource.dart';
@@ -53,7 +54,8 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
 
   void _onDepartmentChanged() {
     final dept = _departmentController.text.trim().toLowerCase();
-    final isHifzText = dept.contains('hifz') || _departmentController.text.contains('حفظ');
+    final isHifzText =
+        dept.contains('hifz') || _departmentController.text.contains('حفظ');
     if (isHifzText && !_isHifz) {
       setState(() {
         _isHifz = true;
@@ -142,7 +144,7 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
                   hintText: 'Roll Number (e.g. FK-104)',
                   labelText: 'Roll Number',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter roll number' : null,
+                      requiredFieldValidator(val, label: 'Roll number'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -150,7 +152,7 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
                   hintText: 'Student Full Name',
                   labelText: 'Full Name',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter student name' : null,
+                      requiredFieldValidator(val, label: 'Student name'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -158,7 +160,7 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
                   hintText: 'Father Name',
                   labelText: 'Father Name',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter father name' : null,
+                      requiredFieldValidator(val, label: 'Father name'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -166,7 +168,7 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
                   hintText: 'Grade / Department (e.g. Hifz Dept)',
                   labelText: 'Department',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter department' : null,
+                      requiredFieldValidator(val, label: 'Department'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -174,13 +176,13 @@ class _StudentAdmissionViewState extends State<StudentAdmissionView> {
                   hintText: 'Guardian Phone Number',
                   labelText: 'Phone Number',
                   keyboardType: TextInputType.phone,
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Please enter phone number' : null,
+                  validator: (val) => pakistaniPhoneValidator(val),
                 ),
                 const SizedBox(height: 16),
                 SwitchListTile(
                   title: const Text('Enrolled in Hifz Department'),
-                  subtitle: const Text('شعبہ حفظ میں داخلہ (Auto-syncs with Department)'),
+                  subtitle: const Text(
+                      'شعبہ حفظ میں داخلہ (Auto-syncs with Department)'),
                   value: _isHifz,
                   onChanged: (val) {
                     setState(() {

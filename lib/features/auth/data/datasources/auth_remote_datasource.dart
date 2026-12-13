@@ -12,6 +12,17 @@ abstract class AuthRemoteDataSource {
   Future<void> signOut();
 
   Future<UserProfileModel?> getCurrentUser();
+
+  /// Re-authenticate with [currentPassword], then set [newPassword]
+  /// for the signed-in user. Throws a bilingual [Exception] with a
+  /// user-friendly message on failure.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Send a Supabase password-reset email to [email].
+  Future<void> requestPasswordReset({required String email});
 }
 
 /// Real Supabase authentication only.
@@ -116,5 +127,59 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     // Throws (rather than returning a guessed session) when the profile
     // is missing or unreadable; AuthBloc surfaces this as an error state.
     return _profileForUser(user, user.email ?? '');
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 6) {
+      throw Exception(
+        'نیا پاس ورڈ کم از کم 6 حروف کا ہونا چاہیے۔ '
+        'New password must be at least 6 characters.',
+      );
+    }
+    final user = _client.auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      throw Exception(
+        'آپ لاگ ان نہیں ہیں۔ دوبارہ لاگ ان کر کے کوشش کریں۔ '
+        'You are not signed in. Please sign in again and retry.',
+      );
+    }
+    // Re-authentication: prove the current password before changing it.
+    try {
+      await _client.auth.signInWithPassword(
+        email: email,
+        password: currentPassword,
+      );
+    } on AuthException {
+      throw Exception(
+        'موجودہ پاس ورڈ درست نہیں ہے۔ '
+        'Current password is incorrect.',
+      );
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (e) {
+      throw Exception(
+        'پاس ورڈ تبدیل نہیں ہو سکا: ${e.message} '
+        '(Password could not be changed.)',
+      );
+    }
+  }
+
+  @override
+  Future<void> requestPasswordReset({required String email}) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email.trim());
+    } on AuthException catch (e) {
+      throw Exception(
+        'ری سیٹ ای میل نہیں بھیجی جا سکی: ${e.message} '
+        '(Reset email could not be sent. Supabase built-in email is '
+        'rate-limited; please wait a while and try again.)',
+      );
+    }
   }
 }

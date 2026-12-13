@@ -25,7 +25,6 @@ import 'package:faiz_ul_kitab/features/student_management/presentation/pages/stu
 import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:faiz_ul_kitab/features/student_portal/presentation/pages/student_dashboard_page.dart';
 import 'package:faiz_ul_kitab/features/parent_portal/presentation/pages/parent_dashboard_page.dart';
-import 'package:faiz_ul_kitab/features/system_release/presentation/pages/release_status_page.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/pages/teacher_list_page.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/pages/teacher_onboarding_page.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/presentation/pages/teacher_profile_page.dart';
@@ -154,10 +153,10 @@ class AppRouter {
         ShellRoute(
           builder: (context, state, child) => AppShell(child: child),
           routes: [
+            // '/' is not a screen of its own; /dashboard is canonical.
             GoRoute(
-              path: RouteNames.homePath,
-              name: RouteNames.home,
-              builder: (context, state) => const DashboardPage(),
+              path: '/',
+              redirect: (context, state) => RouteNames.dashboardPath,
             ),
             GoRoute(
               path: RouteNames.dashboardPath,
@@ -309,14 +308,19 @@ class AppRouter {
               builder: (context, state) => const AccountManagementPage(),
             ),
             GoRoute(
-              path: RouteNames.releaseStatusPath,
-              name: RouteNames.releaseStatus,
-              builder: (context, state) => const ReleaseStatusPage(),
-            ),
-            GoRoute(
               path: RouteNames.academicResultsPath,
               name: RouteNames.academicResults,
-              builder: (context, state) => const AcademicResultsPage(),
+              builder: (context, state) {
+                // Staff/parents may pass the explicitly selected student;
+                // without one the page resolves the signed-in student.
+                final student = state.extra is StudentModel
+                    ? state.extra as StudentModel
+                    : null;
+                return AcademicResultsPage(
+                  studentRollNumber: student?.rollNumber,
+                  studentName: student?.fullName,
+                );
+              },
             ),
             GoRoute(
               path: RouteNames.resultEntryPath,
@@ -340,7 +344,15 @@ class AppRouter {
             GoRoute(
               path: RouteNames.studentDiaryPath,
               name: RouteNames.studentDiary,
-              builder: (context, state) => const StudentDiaryPage(),
+              builder: (context, state) {
+                final student = state.extra is StudentModel
+                    ? state.extra as StudentModel
+                    : null;
+                return StudentDiaryPage(
+                  studentRollNumberOverride: student?.rollNumber,
+                  studentNameOverride: student?.fullName,
+                );
+              },
             ),
             GoRoute(
               path: RouteNames.teacherDiaryManagePath,
@@ -372,216 +384,6 @@ class AppRouter {
       ],
     );
   }
-
-  // Fallback static router for tests/unauthenticated standalone rendering
-  static final GoRouter router = GoRouter(
-    initialLocation: RouteNames.loginPath,
-    routes: [
-      GoRoute(
-        path: RouteNames.loginPath,
-        name: RouteNames.login,
-        builder: (context, state) => const LoginPage(),
-      ),
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-            path: RouteNames.homePath,
-            name: RouteNames.home,
-            builder: (context, state) => const DashboardPage(),
-          ),
-          GoRoute(
-            path: RouteNames.dashboardPath,
-            name: RouteNames.dashboard,
-            builder: (context, state) => const DashboardPage(),
-          ),
-          GoRoute(
-            path: RouteNames.studentsListPath,
-            name: RouteNames.studentsList,
-            builder: (context, state) {
-              final dept = state.uri.queryParameters['department'];
-              final status = state.uri.queryParameters['status'];
-              return StudentListPage(
-                  initialDepartment: dept, initialStatus: status);
-            },
-          ),
-          GoRoute(
-            path: RouteNames.studentAdmissionPath,
-            name: RouteNames.studentAdmission,
-            builder: (context, state) => const StudentAdmissionPage(),
-          ),
-          GoRoute(
-            path: RouteNames.studentProfilePath,
-            name: RouteNames.studentProfile,
-            builder: (context, state) {
-              final studentId = state.pathParameters['id'] ?? '';
-              final student = state.extra as StudentModel?;
-              return StudentProfilePage(
-                studentId: studentId,
-                initialStudent: student,
-              );
-            },
-          ),
-          GoRoute(
-            path: RouteNames.financeOverviewPath,
-            name: RouteNames.financeOverview,
-            builder: (context, state) => const FinanceOverviewPage(),
-          ),
-          GoRoute(
-            path: RouteNames.collectFeePath,
-            name: RouteNames.collectFee,
-            builder: (context, state) => const FeeCollectionPage(),
-          ),
-          GoRoute(
-            path: RouteNames.feeVouchersPath,
-            name: RouteNames.feeVouchers,
-            builder: (context, state) => const FeeVoucherListPage(),
-          ),
-          GoRoute(
-            path: RouteNames.expenseLedgerPath,
-            name: RouteNames.expenseLedger,
-            builder: (context, state) => const ExpenseLedgerPage(),
-          ),
-          GoRoute(
-            path: RouteNames.markAttendancePath,
-            name: RouteNames.markAttendance,
-            builder: (context, state) {
-              final filter = state.uri.queryParameters['filter'];
-              return MarkAttendancePage(initialFilter: filter);
-            },
-          ),
-          GoRoute(
-            path: RouteNames.attendanceSummaryPath,
-            name: RouteNames.attendanceSummary,
-            builder: (context, state) => const AttendanceSummaryPage(),
-          ),
-          GoRoute(
-            path: RouteNames.hifzRecordPath,
-            name: RouteNames.hifzRecord,
-            builder: (context, state) => const HifzRecordPage(),
-          ),
-          GoRoute(
-            path: RouteNames.hifzProgressPath,
-            name: RouteNames.hifzProgress,
-            builder: (context, state) {
-              final section = state.uri.queryParameters['section'];
-              return HifzProgressListPage(initialSection: section);
-            },
-          ),
-          GoRoute(
-            path: RouteNames.teachersListPath,
-            name: RouteNames.teachersList,
-            builder: (context, state) {
-              final category = state.uri.queryParameters['category'];
-              return TeacherListPage(initialCategory: category);
-            },
-          ),
-          GoRoute(
-            path: RouteNames.teacherOnboardingPath,
-            name: RouteNames.teacherOnboarding,
-            builder: (context, state) => const TeacherOnboardingPage(),
-          ),
-          GoRoute(
-            path: RouteNames.teacherProfilePath,
-            name: RouteNames.teacherProfile,
-            builder: (context, state) {
-              final teacherId = state.pathParameters['id'] ?? '';
-              final teacher = state.extra as Teacher?;
-              return TeacherProfilePage(
-                teacherId: teacherId,
-                initialTeacher: teacher,
-              );
-            },
-          ),
-          GoRoute(
-            path: RouteNames.reportsOverviewPath,
-            name: RouteNames.reportsOverview,
-            builder: (context, state) => const ReportsOverviewPage(),
-          ),
-          GoRoute(
-            path: RouteNames.reportDetailPath,
-            name: RouteNames.reportDetail,
-            builder: (context, state) {
-              final report = state.extra as ReportItem?;
-              if (report == null) {
-                return const ReportsOverviewPage();
-              }
-              return ReportDetailPage(report: report);
-            },
-          ),
-          GoRoute(
-            path: RouteNames.settingsPath,
-            name: RouteNames.settings,
-            builder: (context, state) => const SettingsPage(),
-          ),
-          GoRoute(
-            path: RouteNames.userAccountsPath,
-            name: RouteNames.userAccounts,
-            builder: (context, state) => const AccountManagementPage(),
-          ),
-          GoRoute(
-            path: RouteNames.releaseStatusPath,
-            name: RouteNames.releaseStatus,
-            builder: (context, state) => const ReleaseStatusPage(),
-          ),
-          GoRoute(
-            path: RouteNames.academicResultsPath,
-            name: RouteNames.academicResults,
-            builder: (context, state) => const AcademicResultsPage(),
-          ),
-          GoRoute(
-            path: RouteNames.resultEntryPath,
-            name: RouteNames.resultEntry,
-            builder: (context, state) => const ResultEntryPage(),
-          ),
-          GoRoute(
-            path: RouteNames.academicPerformancePath,
-            name: RouteNames.academicPerformance,
-            builder: (context, state) {
-              final studentId = state.uri.queryParameters['studentId'];
-              final extraStudent = state.extra is StudentModel
-                  ? state.extra as StudentModel
-                  : null;
-              return AcademicPerformancePage(
-                studentId: studentId,
-                initialStudent: extraStudent,
-              );
-            },
-          ),
-          GoRoute(
-            path: RouteNames.studentDiaryPath,
-            name: RouteNames.studentDiary,
-            builder: (context, state) => const StudentDiaryPage(),
-          ),
-          GoRoute(
-            path: RouteNames.teacherDiaryManagePath,
-            name: RouteNames.teacherDiaryManage,
-            builder: (context, state) => const TeacherDiaryEntryPage(),
-          ),
-          GoRoute(
-            path: RouteNames.timetableSchedulePath,
-            name: RouteNames.timetableSchedule,
-            builder: (context, state) => const TimetableSchedulePage(),
-          ),
-          GoRoute(
-            path: RouteNames.timetableManagementPath,
-            name: RouteNames.timetableManagement,
-            builder: (context, state) => const TimetableManagementPage(),
-          ),
-          GoRoute(
-            path: RouteNames.noticesPath,
-            name: RouteNames.notices,
-            builder: (context, state) => const NoticesListPage(),
-          ),
-          GoRoute(
-            path: RouteNames.noticeManagePath,
-            name: RouteNames.noticeManage,
-            builder: (context, state) => const NoticeCreationPage(),
-          ),
-        ],
-      ),
-    ],
-  );
 }
 
 class GoRouterRefreshStream extends ChangeNotifier {

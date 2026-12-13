@@ -16,6 +16,7 @@ import 'package:faiz_ul_kitab/features/dashboard/presentation/widgets/stat_card_
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_shortcut_grid.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -250,8 +251,7 @@ class DashboardView extends StatelessWidget {
                         ),
                         StatCardWidget(
                           title: 'Monthly Collection',
-                          value:
-                              'Rs. ${(stats.monthlyFeeCollected / 1000).toStringAsFixed(0)}K',
+                          value: formatPkrCompact(stats.monthlyFeeCollected),
                           icon: Icons.account_balance_wallet_rounded,
                           color: Colors.green.shade700,
                           onTap: () =>
@@ -468,8 +468,7 @@ class DashboardView extends StatelessWidget {
                       Text('Collected This Month',
                           style: theme.textTheme.bodySmall),
                       const SizedBox(height: 4),
-                      Text(
-                          'Rs. ${stats.monthlyFeeCollected.toStringAsFixed(0)}',
+                      Text(formatPkr(stats.monthlyFeeCollected),
                           style: theme.textTheme.titleMedium?.copyWith(
                               color: Colors.green.shade700,
                               fontWeight: FontWeight.bold)),
@@ -483,7 +482,7 @@ class DashboardView extends StatelessWidget {
                       Text('Outstanding Dues',
                           style: theme.textTheme.bodySmall),
                       const SizedBox(height: 4),
-                      Text('Rs. ${stats.outstandingFees.toStringAsFixed(0)}',
+                      Text(formatPkr(stats.outstandingFees),
                           style: theme.textTheme.titleMedium?.copyWith(
                               color: Colors.red.shade700,
                               fontWeight: FontWeight.bold)),

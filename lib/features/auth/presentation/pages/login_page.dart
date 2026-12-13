@@ -38,6 +38,36 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// Phase 5: forgot-password dialog. Sends a Supabase reset email;
+  /// the confirmation is worded conditionally because Supabase reports
+  /// success even when no account exists for the address.
+  Future<void> _showForgotPasswordDialog() async {
+    final repository = context.read<AuthBloc>().repository;
+    final sentTo = await showDialog<String>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+        onSubmit: (email) => repository.requestPasswordReset(email: email),
+      ),
+    );
+    if (sentTo != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          content: Text(
+            'اگر $sentTo پر اکاؤنٹ موجود ہے تو پاس ورڈ ری سیٹ کی ای میل '
+            'بھیج دی گئی ہے۔ ای میل چیک کریں، اسپام/جنک فولڈر بھی دیکھیں۔ '
+            'نوٹ: Supabase کی مفت ای میل سروس محدود ہے، ای میل آنے میں '
+            'تاخیر ہو سکتی ہے؛ بار بار کوشش نہ کریں۔ '
+            '(If an account exists for $sentTo, a password-reset email '
+            'has been sent. Check your inbox and spam folder.)',
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext meContext) {
     final theme = Theme.of(meContext);
@@ -99,7 +129,6 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                           const SizedBox(height: 32),
-
                           if (state is AuthErrorState) ...[
                             Container(
                               padding: const EdgeInsets.all(12),
@@ -127,7 +156,6 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             const SizedBox(height: 20),
                           ],
-
                           AppTextField(
                             labelText: 'Email Address',
                             hintText: 'admin@faizulkitab.edu.pk',
@@ -160,11 +188,18 @@ class _LoginPageState extends State<LoginPage> {
                             },
                           ),
                           const SizedBox(height: 24),
-
                           AppButton(
                             text: 'Sign In / لاگ ان',
                             onPressed: isLoading ? null : _submit,
                             isLoading: isLoading,
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed:
+                                isLoading ? null : _showForgotPasswordDialog,
+                            child: const Text(
+                              'Forgot password? / پاس ورڈ بھول گئے؟',
+                            ),
                           ),
                         ],
                       ),
@@ -176,6 +211,120 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Phase 5: forgot-password dialog (email entry + send). Pops with the
+/// email address on success so the login page can show the guidance
+/// snackbar; errors stay inside the dialog.
+class _ForgotPasswordDialog extends StatefulWidget {
+  final String initialEmail;
+  final Future<void> Function(String email) onSubmit;
+
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.onSubmit,
+  });
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController =
+      TextEditingController(text: widget.initialEmail);
+  bool _isSubmitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      final email = _emailController.text.trim();
+      await widget.onSubmit(email);
+      if (mounted) Navigator.of(context).pop(email);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Forgot Password / پاس ورڈ بھول گئے'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'اپنی اکاؤنٹ والی ای میل لکھیں۔ پاس ورڈ ری سیٹ کرنے کا '
+                'لنک اسی ای میل پر بھیجا جائے گا۔',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+              ],
+              AppTextField(
+                controller: _emailController,
+                labelText: 'Email Address / ای میل',
+                hintText: 'admin@faizulkitab.edu.pk',
+                keyboardType: TextInputType.emailAddress,
+                prefixIcon: const Icon(Icons.email_rounded),
+                validator: (value) {
+                  final v = value?.trim() ?? '';
+                  if (v.isEmpty) {
+                    return 'ای میل لکھیں۔ Please enter your email.';
+                  }
+                  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
+                    return 'درست ای میل لکھیں۔ Please enter a valid email.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel / منسوخ'),
+        ),
+        ElevatedButton(
+          onPressed: _isSubmitting ? null : _submit,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : const Text('Send Reset Email / ای میل بھیجیں'),
+        ),
+      ],
     );
   }
 }

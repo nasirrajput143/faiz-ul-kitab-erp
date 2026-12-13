@@ -21,8 +21,10 @@ class TeacherDashboardPage extends StatefulWidget {
 }
 
 class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
   final HifzRemoteDataSource _hifzDataSource = HifzRemoteDataSourceImpl();
 
   bool _isLoading = true;
@@ -61,7 +63,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           if (teacher.department.contains('Hifz')) {
             return s.isHifzStudent || s.gradeOrDepartment.contains('Hifz');
           } else {
-            return !s.isHifzStudent || s.gradeOrDepartment.contains(teacher.department);
+            return !s.isHifzStudent ||
+                s.gradeOrDepartment.contains(teacher.department);
           }
         }).toList();
 
@@ -71,7 +74,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
         if (mounted) {
           setState(() {
             _teacher = teacher;
-            _assignedStudents = scopedStudents.isNotEmpty ? scopedStudents : allStudents;
+            _assignedStudents = scopedStudents;
             _sabaqEntriesCount = hifzRecords.length;
             _isLoading = false;
           });
@@ -120,7 +123,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
-  Widget _buildDynamicTeacherView(BuildContext context, Color primaryColor, ThemeData theme) {
+  Widget _buildDynamicTeacherView(
+      BuildContext context, Color primaryColor, ThemeData theme) {
     final teacher = _teacher!;
     final totalAssigned = _assignedStudents.length;
 
@@ -132,7 +136,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
           // Professional Modern Portal Hero Header
           PortalHeroHeader(
             title: 'Mohtaram ${teacher.name}',
-            subtitle: 'Emp ID: ${teacher.employeeId} • ${teacher.department.toUpperCase()}',
+            subtitle:
+                'Emp ID: ${teacher.employeeId} • ${teacher.department.toUpperCase()}',
             roleBadge: 'TEACHER PORTAL / استاذ پورٹل',
             icon: Icons.co_present_rounded,
           ),
@@ -169,7 +174,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
                   _buildMetricCard(
                     context,
                     title: 'Today\'s Attendance',
-                    value: '${(totalAssigned * 0.9).round()} Present',
+                    value: '— Not Marked',
                     icon: Icons.how_to_reg_rounded,
                     color: AppColors.primaryLight,
                   ),
@@ -255,7 +260,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
 
           // Today's Class Schedule Banner
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -322,17 +328,24 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_off_rounded, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.person_off_rounded,
+                size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
               'Teacher Profile Not Linked / استادی ریکارڈ منسلک نہیں',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               'Your authenticated staff login is active, but your teacher assignment profile has not yet been linked by the administration.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -354,16 +367,23 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 64, color: Colors.red),
+            const Icon(Icons.error_outline_rounded,
+                size: 64, color: Colors.red),
             const SizedBox(height: 16),
             Text(
               'Failed to Load Teacher Portal Data',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               error,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -431,8 +451,6 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     );
   }
 
-
-
   Widget _buildScheduleItem({
     required String time,
     required String subject,
@@ -446,7 +464,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.access_time_filled_rounded, size: 16, color: Colors.grey),
+          const Icon(Icons.access_time_filled_rounded,
+              size: 16, color: Colors.grey),
           const SizedBox(width: 8),
           Text(
             time,
@@ -459,7 +478,8 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
               children: [
                 Text(
                   subject,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 Text(
                   room,

@@ -25,7 +25,8 @@ class FakeAdminAuthBloc extends AuthBloc {
   FakeAdminAuthBloc()
       : super(
           repository: AuthRepositoryImpl(
-            remoteDataSource: FakeAuthRemoteDataSource(roleOnSignIn: UserRole.admin),
+            remoteDataSource:
+                FakeAuthRemoteDataSource(roleOnSignIn: UserRole.admin),
           ),
         ) {
     emit(
@@ -43,7 +44,9 @@ class FakeAdminAuthBloc extends AuthBloc {
 
 void main() {
   group('Global Module Navigation and Screen Separation Audit Tests', () {
-    testWidgets('Teacher record selection routes to dedicated TeacherProfilePage with back button', (tester) async {
+    testWidgets(
+        'Teacher record selection routes to dedicated TeacherProfilePage with back button',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -108,7 +111,8 @@ void main() {
       // Must navigate to dedicated TeacherProfilePage
       expect(find.byType(TeacherProfilePage), findsOneWidget);
       expect(find.text('Qari Abdul Majid'), findsWidgets);
-      expect(find.text('Personal & Professional Details / تفصیلات'), findsOneWidget);
+      expect(find.text('Personal & Professional Details / تفصیلات'),
+          findsOneWidget);
 
       // Verify AppBar back button exists and returns to TeacherListPage
       final backButton = find.byType(BackButton);
@@ -122,7 +126,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Student Department selection opens dedicated department screen with back navigation', (tester) async {
+    testWidgets(
+        'Student Department selection opens dedicated department screen with back navigation',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -148,7 +154,8 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Teacher Department selection opens dedicated faculty screen', (tester) async {
+    testWidgets('Teacher Department selection opens dedicated faculty screen',
+        (tester) async {
       final authBloc = FakeAdminAuthBloc();
       final router = AppRouter.createRouter(
         authBloc,
@@ -169,7 +176,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Hifz Section selection opens dedicated section screen and tapping student opens profile', (tester) async {
+    testWidgets(
+        'Hifz Section selection opens dedicated section screen and tapping student opens profile',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -190,7 +199,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HifzProgressListPage), findsOneWidget);
-      expect(find.text('Completed Huffaz Registry / حفاظِ کرام'), findsOneWidget);
+      expect(
+          find.text('Completed Huffaz Registry / حفاظِ کرام'), findsOneWidget);
 
       // Tapping a record card opens StudentProfilePage
       final recordCard = find.text('Muhammad Ali');
@@ -203,7 +213,9 @@ void main() {
       authBloc.close();
     });
 
-    testWidgets('Expense Ledger routes to dedicated ExpenseLedgerPage with back button', (tester) async {
+    testWidgets(
+        'Expense Ledger routes to dedicated ExpenseLedgerPage with back button',
+        (tester) async {
       final authBloc = FakeAdminAuthBloc();
       final router = AppRouter.createRouter(
         authBloc,
@@ -222,13 +234,15 @@ void main() {
       expect(find.text('Expense Ledger / اخراجات کھاتہ'), findsOneWidget);
       // Phase 2: ledger reads real Supabase data; with no backend
       // initialized in tests it shows the error state, not demo entries.
-      expect(find.textContaining('Supabase is not initialized'),
-          findsOneWidget);
+      expect(
+          find.textContaining('Supabase is not initialized'), findsOneWidget);
 
       authBloc.close();
     });
 
-    testWidgets('Attendance Module routes to dedicated MarkAttendancePage and AttendanceSummaryPage', (tester) async {
+    testWidgets(
+        'Attendance Module routes to dedicated MarkAttendancePage and AttendanceSummaryPage',
+        (tester) async {
       final authBloc = FakeAdminAuthBloc();
       final router = AppRouter.createRouter(
         authBloc,

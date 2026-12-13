@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/portal_hero_header.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -30,8 +32,15 @@ class ExpenseLedgerPage extends StatelessWidget {
   }
 }
 
-class ExpenseLedgerView extends StatelessWidget {
+class ExpenseLedgerView extends StatefulWidget {
   const ExpenseLedgerView({super.key});
+
+  @override
+  State<ExpenseLedgerView> createState() => _ExpenseLedgerViewState();
+}
+
+class _ExpenseLedgerViewState extends State<ExpenseLedgerView> {
+  String _searchQuery = '';
 
   void _showAddEntryDialog(BuildContext context) {
     final bloc = context.read<FinanceBloc>();
@@ -56,29 +65,21 @@ class ExpenseLedgerView extends StatelessWidget {
                   TextFormField(
                     controller: titleController,
                     decoration: const InputDecoration(labelText: 'Title'),
-                    validator: (val) => val == null || val.trim().isEmpty
-                        ? 'Please enter title'
-                        : null,
+                    validator: (val) =>
+                        requiredFieldValidator(val, label: 'Title'),
                   ),
                   TextFormField(
                     controller: categoryController,
                     decoration: const InputDecoration(labelText: 'Category'),
-                    validator: (val) => val == null || val.trim().isEmpty
-                        ? 'Please enter category'
-                        : null,
+                    validator: (val) =>
+                        requiredFieldValidator(val, label: 'Category'),
                   ),
                   TextFormField(
                     controller: amountController,
                     decoration:
-                        const InputDecoration(labelText: 'Amount (Rs.)'),
+                        const InputDecoration(labelText: 'Amount (PKR)'),
                     keyboardType: TextInputType.number,
-                    validator: (val) {
-                      final amount = double.tryParse(val?.trim() ?? '');
-                      if (amount == null || amount <= 0) {
-                        return 'Please enter a valid amount';
-                      }
-                      return null;
-                    },
+                    validator: (val) => positiveAmountValidator(val),
                   ),
                   DropdownButtonFormField<TransactionType>(
                     value: selectedType,
@@ -147,7 +148,7 @@ class ExpenseLedgerView extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Entry?'),
         content: Text(
-            'Delete "${transaction.title}" (PKR ${transaction.amount.toStringAsFixed(0)})? '
+            'Delete "${transaction.title}" (${formatPkr(transaction.amount)})? '
             'This cannot be undone.'),
         actions: [
           TextButton(
@@ -215,11 +216,22 @@ class ExpenseLedgerView extends StatelessWidget {
               }
 
               if (state is FinanceOverviewLoaded) {
-                final expenses = state.transactions
+                final allExpenses = state.transactions
                     .where((t) => t.type == TransactionType.expense)
                     .toList();
                 final totalExpense =
-                    expenses.fold<double>(0, (sum, t) => sum + t.amount);
+                    allExpenses.fold<double>(0, (sum, t) => sum + t.amount);
+                final query = _searchQuery.trim().toLowerCase();
+                final expenses = query.isEmpty
+                    ? allExpenses
+                    : allExpenses.where((t) {
+                        return t.title.toLowerCase().contains(query) ||
+                            t.category.toLowerCase().contains(query) ||
+                            t.referenceNumber.toLowerCase().contains(query) ||
+                            t.amount.toStringAsFixed(0).contains(query) ||
+                            '${t.date.day}/${t.date.month}/${t.date.year}'
+                                .contains(query);
+                      }).toList();
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(16.0),
@@ -228,8 +240,7 @@ class ExpenseLedgerView extends StatelessWidget {
                     children: [
                       const PortalHeroHeader(
                         title: 'Institutional Expense Ledger',
-                        subtitle:
-                            'Audit Trail of All Institutional Expenditures & Outflows',
+                        subtitle: 'All Institutional Expenditures & Outflows',
                         roleBadge: 'LEDGER / روزنامچہ اخراجات',
                         icon: Icons.account_balance_wallet_rounded,
                       ),
@@ -245,22 +256,20 @@ class ExpenseLedgerView extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              _buildStatItem(
-                                  'Total Outflow',
-                                  'PKR ${totalExpense.toStringAsFixed(0)}',
-                                  Colors.red.shade700),
+                              _buildStatItem('Total Outflow',
+                                  formatPkr(totalExpense), Colors.red.shade700),
                               Container(
                                   width: 1,
                                   height: 40,
                                   color: Colors.grey.shade300),
                               _buildStatItem('Transactions',
-                                  '${expenses.length}', Colors.indigo),
+                                  '${allExpenses.length}', Colors.indigo),
                               Container(
                                   width: 1,
                                   height: 40,
                                   color: Colors.grey.shade300),
                               _buildStatItem(
-                                  'Status', 'Audited', Colors.green.shade700),
+                                  'Status', 'Recorded', Colors.green.shade700),
                             ],
                           ),
                         ),
@@ -271,6 +280,18 @@ class ExpenseLedgerView extends StatelessWidget {
                         'Recorded Expense Entries / مصارف فہرست',
                         style: theme.textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Search title, category, reference, amount or date / تلاش کریں',
+                          prefixIcon: Icon(Icons.search_rounded),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
                       ),
                       const SizedBox(height: 12),
 
@@ -284,8 +305,9 @@ class ExpenseLedgerView extends StatelessWidget {
                                   Icon(Icons.receipt_long_rounded,
                                       size: 48, color: Colors.grey.shade400),
                                   const SizedBox(height: 12),
-                                  const Text(
-                                      'No expense transactions recorded yet.'),
+                                  Text(allExpenses.isEmpty
+                                      ? 'No expense transactions recorded yet.'
+                                      : 'No entries match your search / تلاش سے کوئی اندراج نہیں ملا'),
                                 ],
                               ),
                             ),
@@ -319,7 +341,7 @@ class ExpenseLedgerView extends StatelessWidget {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      '- PKR ${tx.amount.toStringAsFixed(0)}',
+                                      '- ${formatPkr(tx.amount)}',
                                       style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: Colors.red.shade700,

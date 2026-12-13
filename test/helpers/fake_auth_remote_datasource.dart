@@ -41,4 +41,23 @@ class FakeAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<UserProfileModel?> getCurrentUser() async => _currentUser;
+
+  String? lastPasswordResetEmail;
+  String? changedPasswordTo;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (currentPassword.length < 6) {
+      throw Exception('Current password is incorrect.');
+    }
+    changedPasswordTo = newPassword;
+  }
+
+  @override
+  Future<void> requestPasswordReset({required String email}) async {
+    lastPasswordResetEmail = email;
+  }
 }

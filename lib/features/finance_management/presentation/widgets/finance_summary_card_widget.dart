@@ -45,7 +45,8 @@ class FinanceSummaryCardWidget extends StatelessWidget {
                   child: Icon(icon, color: color, size: 20),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(6),
@@ -65,10 +66,10 @@ class FinanceSummaryCardWidget extends StatelessWidget {
             Text(
               amount,
               style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                    letterSpacing: -0.5,
-                  ),
+                fontWeight: FontWeight.bold,
+                color: color,
+                letterSpacing: -0.5,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -76,9 +77,9 @@ class FinanceSummaryCardWidget extends StatelessWidget {
             Text(
               title,
               style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.textTheme.bodySmall?.color?.withOpacity(0.75),
-                  ),
+                fontWeight: FontWeight.w600,
+                color: theme.textTheme.bodySmall?.color?.withOpacity(0.75),
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

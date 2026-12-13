@@ -93,7 +93,9 @@ void main() {
       expect(attendanceBloc.state, equals(AttendanceInitial()));
     });
 
-    test('should emit [AttendanceLoading, AttendanceRosterLoaded] when LoadDailyRoster is added', () async {
+    test(
+        'should emit [AttendanceLoading, AttendanceRosterLoaded] when LoadDailyRoster is added',
+        () async {
       final expectedStates = [
         AttendanceLoading(),
         isA<AttendanceRosterLoaded>().having(
@@ -154,7 +156,9 @@ void main() {
       );
     });
 
-    test('should emit [AttendanceLoading, AttendanceSubmitSuccess, AttendanceRosterLoaded] on submit', () async {
+    test(
+        'should emit [AttendanceLoading, AttendanceSubmitSuccess, AttendanceRosterLoaded] on submit',
+        () async {
       attendanceBloc.add(LoadDailyRoster(DateTime.now()));
       await untilCalled(() => attendanceBloc.state is AttendanceRosterLoaded);
 
@@ -169,8 +173,11 @@ void main() {
       attendanceBloc.add(SubmitAttendanceRoster());
     });
 
-    test('should emit [AttendanceLoading, AttendanceError] when repository fails during submit', () async {
-      final failingBloc = AttendanceBloc(repository: FailingAttendanceRepository());
+    test(
+        'should emit [AttendanceLoading, AttendanceError] when repository fails during submit',
+        () async {
+      final failingBloc =
+          AttendanceBloc(repository: FailingAttendanceRepository());
 
       final expectedStates = [
         AttendanceLoading(),
@@ -186,7 +193,9 @@ void main() {
       failingBloc.add(SubmitAttendanceRoster());
     });
 
-    test('should emit [AttendanceLoading, AttendanceHistoryLoaded] when LoadAttendanceHistoryEvent is added', () async {
+    test(
+        'should emit [AttendanceLoading, AttendanceHistoryLoaded] when LoadAttendanceHistoryEvent is added',
+        () async {
       final expectedStates = [
         AttendanceLoading(),
         isA<AttendanceHistoryLoaded>().having(

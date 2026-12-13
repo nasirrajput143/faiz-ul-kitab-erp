@@ -30,13 +30,18 @@ class StudentDashboardPage extends StatefulWidget {
 }
 
 class _StudentDashboardPageState extends State<StudentDashboardPage> {
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
   final HifzRemoteDataSource _hifzDataSource = HifzRemoteDataSourceImpl();
-  final FinanceRemoteDataSource _financeDataSource = FinanceRemoteDataSourceImpl();
-  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
+  final FinanceRemoteDataSource _financeDataSource =
+      FinanceRemoteDataSourceImpl();
+  final ResultsRemoteDataSource _resultsDataSource =
+      ResultsRemoteDataSourceImpl();
   final DiaryRemoteDataSource _diaryDataSource = DiaryRemoteDataSourceImpl();
-  final TimetableRemoteDataSource _timetableDataSource = TimetableRemoteDataSourceImpl();
-  final NoticesRemoteDataSource _noticesDataSource = NoticesRemoteDataSourceImpl();
+  final TimetableRemoteDataSource _timetableDataSource =
+      TimetableRemoteDataSourceImpl();
+  final NoticesRemoteDataSource _noticesDataSource =
+      NoticesRemoteDataSourceImpl();
 
   bool _isLoading = true;
   StudentModel? _student;
@@ -71,12 +76,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       final student = await _studentDataSource.getStudentByEmail(studentEmail);
 
       if (student != null) {
-        final hifzRecords = await _hifzDataSource.getHifzRecordsForStudent(student.rollNumber);
-        final vouchers = await _financeDataSource.getVouchersForStudent(student.rollNumber);
-        final results = await _resultsDataSource.getResultsForStudent(student.rollNumber);
-        final diaries = await _diaryDataSource.getDiaryForStudent(student.rollNumber);
-        final schedule = await _timetableDataSource.getTimetableForDepartment(student.gradeOrDepartment);
-        final notices = await _noticesDataSource.getNoticesForRole(role: 'student', department: student.gradeOrDepartment);
+        final hifzRecords =
+            await _hifzDataSource.getHifzRecordsForStudent(student.rollNumber);
+        final vouchers =
+            await _financeDataSource.getVouchersForStudent(student.rollNumber);
+        final results =
+            await _resultsDataSource.getResultsForStudent(student.rollNumber);
+        final diaries =
+            await _diaryDataSource.getDiaryForStudent(student.rollNumber);
+        final schedule = await _timetableDataSource
+            .getTimetableForDepartment(student.gradeOrDepartment);
+        final notices = await _noticesDataSource.getNoticesForRole(
+            role: 'student', department: student.gradeOrDepartment);
 
         if (mounted) {
           setState(() {
@@ -134,13 +145,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     );
   }
 
-  Widget _buildDynamicStudentView(BuildContext context, Color primaryColor, ThemeData theme) {
+  Widget _buildDynamicStudentView(
+      BuildContext context, Color primaryColor, ThemeData theme) {
     final student = _student!;
     final hifz = _hifzRecord;
     final fee = _feeVoucher;
 
     final completedParas = hifz?.totalParasCompleted ?? 0;
-    final currentPara = hifz?.currentPara ?? 1;
+    final currentPara = hifz?.currentPara;
 
     double totalMax = 0;
     double totalObt = 0;
@@ -148,8 +160,12 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       totalMax += r.totalMarks;
       totalObt += r.obtainedMarks;
     }
-    final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 92.5;
-    final overallGrade = overallPct >= 90 ? 'A+' : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C'));
+    final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 0.0;
+    final overallGrade = totalMax <= 0
+        ? '—'
+        : (overallPct >= 90
+            ? 'A+'
+            : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C')));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -159,7 +175,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           // Professional Modern Portal Hero Header with Father Name & Department
           PortalHeroHeader(
             title: student.fullName,
-            subtitle: 'Roll No: ${student.rollNumber} • ${student.gradeOrDepartment}\nFather: ${student.fatherName}',
+            subtitle:
+                'Roll No: ${student.rollNumber} • ${student.gradeOrDepartment}\nFather: ${student.fatherName}',
             roleBadge: 'STUDENT PORTAL / طالب علم',
             icon: Icons.school_rounded,
           ),
@@ -189,8 +206,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   _buildMetricCard(
                     context,
                     title: 'Attendance',
-                    value: '94.5%',
-                    subtitle: 'Present Status',
+                    value: '—',
+                    subtitle: 'No Records / ریکارڈ نہیں',
                     icon: Icons.fact_check_rounded,
                     color: AppColors.primaryLight,
                   ),
@@ -198,14 +215,16 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     context,
                     title: 'Academic Grade',
                     value: overallGrade,
-                    subtitle: '${overallPct.toStringAsFixed(1)}% Aggregate',
+                    subtitle: totalMax > 0
+                        ? '${overallPct.toStringAsFixed(1)}% Aggregate'
+                        : 'No Results / نتیجہ نہیں',
                     icon: Icons.workspace_premium_rounded,
                     color: Colors.purple,
                   ),
                   _buildMetricCard(
                     context,
                     title: 'Hifz Target',
-                    value: 'Para $currentPara',
+                    value: currentPara != null ? 'Para $currentPara' : '—',
                     subtitle: '$completedParas / 30 Completed',
                     icon: Icons.auto_stories_rounded,
                     color: AppColors.accent,
@@ -213,8 +232,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   _buildMetricCard(
                     context,
                     title: 'Fee Status',
-                    value: fee?.status.name.toUpperCase() ?? 'PAID',
-                    subtitle: fee != null ? 'PKR ${fee.paidAmount.toInt()} Paid' : 'Verified',
+                    value: fee?.status.name.toUpperCase() ?? '—',
+                    subtitle: fee != null
+                        ? 'PKR ${fee.paidAmount.toInt()} Paid'
+                        : 'No Voucher / واؤچر نہیں',
                     icon: Icons.verified_rounded,
                     color: Colors.blue,
                   ),
@@ -269,7 +290,7 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 urduLabel: 'حفظ و سبق',
                 icon: Icons.menu_book_rounded,
                 color: Colors.teal,
-                badgeText: 'Para $currentPara',
+                badgeText: currentPara != null ? 'Para $currentPara' : null,
                 onTap: () => context.pushNamed(RouteNames.hifzProgress),
               ),
               ShortcutItem(
@@ -284,7 +305,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 urduLabel: 'اعلانات',
                 icon: Icons.campaign_rounded,
                 color: Colors.orange,
-                badgeText: _notices.isNotEmpty ? '${_notices.length} New' : null,
+                badgeText:
+                    _notices.isNotEmpty ? '${_notices.length} New' : null,
                 onTap: () => context.pushNamed(RouteNames.notices),
               ),
               ShortcutItem(
@@ -302,7 +324,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
           // Today's Diary & Homework Quick Peek
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -320,17 +343,20 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                               color: Colors.indigo.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.menu_book_rounded, color: Colors.indigo, size: 20),
+                            child: const Icon(Icons.menu_book_rounded,
+                                color: Colors.indigo, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Text(
                             'Today\'s Homework & Diary / آج کا سبق و ہوم ورک',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                       TextButton(
-                        onPressed: () => context.pushNamed(RouteNames.studentDiary),
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.studentDiary),
                         child: const Text('View All'),
                       ),
                     ],
@@ -339,7 +365,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   if (_diaries.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12.0),
-                      child: Text('No homework assigned for today. All caught up!'),
+                      child: Text(
+                          'No homework assigned for today. All caught up!'),
                     )
                   else
                     ..._diaries.take(2).map((d) {
@@ -351,8 +378,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(d.subject, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                Text('Teacher: ${d.teacherName}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                                Text(d.subject,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14)),
+                                Text('Teacher: ${d.teacherName}',
+                                    style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 11)),
                               ],
                             ),
                             const SizedBox(height: 4),
@@ -363,7 +396,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                 color: Colors.amber.shade50,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Text('HW: ${d.homework}', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                              child: Text('HW: ${d.homework}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.black87)),
                             ),
                           ],
                         ),
@@ -378,7 +413,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
           // Today's Timetable Schedule Ticker
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -396,17 +432,20 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                               color: Colors.blue.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.schedule_rounded, color: Colors.blue, size: 20),
+                            child: const Icon(Icons.schedule_rounded,
+                                color: Colors.blue, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Text(
                             'Today\'s Class Schedule / آج کا ٹائم ٹیبل',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                       TextButton(
-                        onPressed: () => context.pushNamed(RouteNames.timetableSchedule),
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.timetableSchedule),
                         child: const Text('Full Schedule'),
                       ),
                     ],
@@ -420,7 +459,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       runSpacing: 10,
                       children: _schedule.take(3).map((item) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.blue.shade50,
                             borderRadius: BorderRadius.circular(10),
@@ -429,9 +469,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(item.subject, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.blue)),
-                              Text('${item.startTime} - ${item.endTime}', style: const TextStyle(fontSize: 11, color: Colors.black87)),
-                              Text(item.teacherName, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                              Text(item.subject,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.blue)),
+                              Text('${item.startTime} - ${item.endTime}',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.black87)),
+                              Text(item.teacherName,
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey.shade600)),
                             ],
                           ),
                         );
@@ -447,7 +496,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           // High Priority Notices Banner
           if (_notices.isNotEmpty)
             Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               color: Colors.orange.shade50,
               elevation: 1,
               child: Padding(
@@ -457,25 +507,31 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.campaign_rounded, color: Colors.orange, size: 22),
+                        const Icon(Icons.campaign_rounded,
+                            color: Colors.orange, size: 22),
                         const SizedBox(width: 8),
                         Text(
                           'Urgent Madrasa Notice / اہم اعلان',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.orange.shade900),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.orange.shade900),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
                       _notices.first.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _notices.first.content,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.black87),
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.black87),
                     ),
                   ],
                 ),
@@ -486,7 +542,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
           // Dynamic 30-Para Hifz Visualizer Grid
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 1.5,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -498,7 +555,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.menu_book_rounded, color: Color(0xFFD4AF37)),
+                          const Icon(Icons.menu_book_rounded,
+                              color: Color(0xFFD4AF37)),
                           const SizedBox(width: 8),
                           Text(
                             '30 Para Hifz Progress Visualizer',
@@ -510,7 +568,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       ),
                       Chip(
                         label: Text('$completedParas Paras Completed'),
-                        backgroundColor: const Color(0xFFD4AF37).withOpacity(0.2),
+                        backgroundColor:
+                            const Color(0xFFD4AF37).withOpacity(0.2),
                         labelStyle: const TextStyle(
                           color: Color(0xFF8B6B00),
                           fontWeight: FontWeight.bold,
@@ -522,11 +581,11 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 12),
                   const Divider(),
                   const SizedBox(height: 8),
-
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 6,
                       crossAxisSpacing: 6,
                       mainAxisSpacing: 6,
@@ -552,7 +611,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       }
 
                       return Tooltip(
-                        message: 'Para $paraNumber: ${isCompleted ? "Completed" : (isCurrent ? "In Progress" : "Pending")}',
+                        message:
+                            'Para $paraNumber: ${isCompleted ? "Completed" : (isCurrent ? "In Progress" : "Pending")}',
                         child: Container(
                           decoration: BoxDecoration(
                             color: tileColor,
@@ -577,8 +637,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildLegendItem(const Color(0xFFD4AF37), 'Completed (مکمل)'),
-                      _buildLegendItem(AppColors.primary.withOpacity(0.5), 'Current (جاری)'),
+                      _buildLegendItem(
+                          const Color(0xFFD4AF37), 'Completed (مکمل)'),
+                      _buildLegendItem(
+                          AppColors.primary.withOpacity(0.5), 'Current (جاری)'),
                       _buildLegendItem(Colors.grey.shade300, 'Pending (باقی)'),
                     ],
                   ),
@@ -600,16 +662,23 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_off_rounded, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.person_off_rounded,
+                size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
               'No Student Profile Linked',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               'Your login is not associated with an enrolled student record in the Madrasa system. Please contact the administrator.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -631,16 +700,23 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 64, color: Colors.redAccent),
+            const Icon(Icons.error_outline_rounded,
+                size: 64, color: Colors.redAccent),
             const SizedBox(height: 16),
             Text(
               'Unable to Load Student Data',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               error,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),

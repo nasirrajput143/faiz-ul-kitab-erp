@@ -188,7 +188,7 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
     final fee = _currentChildFee;
 
     final completedParas = hifz?.totalParasCompleted ?? 0;
-    final currentPara = hifz?.currentPara ?? 1;
+    final currentPara = hifz?.currentPara;
 
     double totalMax = 0;
     double totalObt = 0;
@@ -196,10 +196,12 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
       totalMax += r.totalMarks;
       totalObt += r.obtainedMarks;
     }
-    final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 92.0;
-    final overallGrade = overallPct >= 90
-        ? 'A+'
-        : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C'));
+    final overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 0.0;
+    final overallGrade = totalMax <= 0
+        ? '—'
+        : (overallPct >= 90
+            ? 'A+'
+            : (overallPct >= 80 ? 'A' : (overallPct >= 70 ? 'B' : 'C')));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -353,8 +355,8 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                   _buildMetricCard(
                     context,
                     title: 'Attendance',
-                    value: '95.0%',
-                    subtitle: 'Present Status',
+                    value: '—',
+                    subtitle: 'No Records / ریکارڈ نہیں',
                     icon: Icons.fact_check_rounded,
                     color: AppColors.primaryLight,
                   ),
@@ -362,14 +364,16 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                     context,
                     title: 'Grade / Position',
                     value: overallGrade,
-                    subtitle: '${overallPct.toStringAsFixed(1)}% Marks',
+                    subtitle: totalMax > 0
+                        ? '${overallPct.toStringAsFixed(1)}% Marks'
+                        : 'No Results / نتیجہ نہیں',
                     icon: Icons.workspace_premium_rounded,
                     color: Colors.purple,
                   ),
                   _buildMetricCard(
                     context,
                     title: 'Hifz Tracker',
-                    value: 'Para $currentPara',
+                    value: currentPara != null ? 'Para $currentPara' : '—',
                     subtitle: '$completedParas Completed',
                     icon: Icons.menu_book_rounded,
                     color: Colors.teal,
@@ -377,10 +381,10 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                   _buildMetricCard(
                     context,
                     title: 'Fee Status',
-                    value: fee?.status.name.toUpperCase() ?? 'PAID',
+                    value: fee?.status.name.toUpperCase() ?? '—',
                     subtitle: fee != null
                         ? 'PKR ${fee.totalAmount.toInt()}'
-                        : 'Verified',
+                        : 'No Voucher / واؤچر نہیں',
                     icon: Icons.receipt_long_rounded,
                     color: AppColors.accent,
                   ),
@@ -407,14 +411,16 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                 urduLabel: 'روزنامچہ و اسباق',
                 icon: Icons.book_rounded,
                 color: Colors.indigo,
-                onTap: () => context.pushNamed(RouteNames.studentDiary),
+                onTap: () => context.pushNamed(RouteNames.studentDiary,
+                    extra: selectedChild),
               ),
               ShortcutItem(
                 label: 'Child Results',
                 urduLabel: 'امتحانی نتائج',
                 icon: Icons.grade_rounded,
                 color: Colors.purple,
-                onTap: () => context.pushNamed(RouteNames.academicResults),
+                onTap: () => context.pushNamed(RouteNames.academicResults,
+                    extra: selectedChild),
               ),
               ShortcutItem(
                 label: 'Performance',
@@ -435,7 +441,7 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                 urduLabel: 'حفظ کی پیش رفت',
                 icon: Icons.menu_book_rounded,
                 color: Colors.teal,
-                badgeText: 'Para $currentPara',
+                badgeText: currentPara != null ? 'Para $currentPara' : null,
                 onTap: () => context.pushNamed(RouteNames.hifzProgress),
               ),
               ShortcutItem(
@@ -459,7 +465,7 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                 urduLabel: 'فیس واؤچر',
                 icon: Icons.receipt_long_rounded,
                 color: AppColors.accent,
-                badgeText: fee?.status.name.toUpperCase() ?? 'PAID',
+                badgeText: fee?.status.name.toUpperCase(),
                 onTap: () => context.pushNamed(RouteNames.feeVouchers),
               ),
             ],
@@ -500,8 +506,9 @@ class _ParentDashboardPageState extends State<ParentDashboardPage> {
                         ],
                       ),
                       TextButton(
-                        onPressed: () =>
-                            context.pushNamed(RouteNames.studentDiary),
+                        onPressed: () => context.pushNamed(
+                            RouteNames.studentDiary,
+                            extra: selectedChild),
                         child: const Text('View All'),
                       ),
                     ],

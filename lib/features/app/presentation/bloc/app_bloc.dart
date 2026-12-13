@@ -14,7 +14,8 @@ class AppBloc extends Bloc<AppEvent, AppState> {
     emit(state.copyWith(status: AppStatus.ready));
   }
 
-  void _onAppThemeModeChanged(AppThemeModeChanged event, Emitter<AppState> emit) {
+  void _onAppThemeModeChanged(
+      AppThemeModeChanged event, Emitter<AppState> emit) {
     emit(state.copyWith(themeMode: event.themeMode));
   }
 }

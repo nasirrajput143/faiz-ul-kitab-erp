@@ -16,7 +16,8 @@ class StudentCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final initial = student.fullName.isNotEmpty ? student.fullName[0].toUpperCase() : 'S';
+    final initial =
+        student.fullName.isNotEmpty ? student.fullName[0].toUpperCase() : 'S';
     final isHifz = student.isHifzStudent ||
         student.gradeOrDepartment.toLowerCase().contains('hifz') ||
         student.gradeOrDepartment.contains('حفظ');
@@ -43,9 +44,7 @@ class StudentCardWidget extends StatelessWidget {
                     child: Text(
                       initial,
                       style: TextStyle(
-                        color: isHifz
-                            ? AppColors.accent
-                            : theme.primaryColor,
+                        color: isHifz ? AppColors.accent : theme.primaryColor,
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
                       ),
@@ -113,7 +112,8 @@ class StudentCardWidget extends StatelessWidget {
                     Text(
                       'Father: ${student.fatherName}',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
+                        color:
+                            theme.textTheme.bodySmall?.color?.withOpacity(0.7),
                       ),
                     ),
                   ],
@@ -125,7 +125,8 @@ class StudentCardWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: isHifz
                           ? const Color(0xFFD4AF37).withOpacity(0.15)
@@ -154,21 +155,28 @@ class StudentCardWidget extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        student.isActive ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                        student.isActive
+                            ? Icons.check_circle_rounded
+                            : Icons.cancel_rounded,
                         size: 13,
-                        color: student.isActive ? Colors.green.shade600 : Colors.red.shade600,
+                        color: student.isActive
+                            ? Colors.green.shade600
+                            : Colors.red.shade600,
                       ),
                       const SizedBox(width: 3),
                       Text(
                         student.isActive ? 'Active' : 'Inactive',
                         style: TextStyle(
-                          color: student.isActive ? Colors.green.shade600 : Colors.red.shade600,
+                          color: student.isActive
+                              ? Colors.green.shade600
+                              : Colors.red.shade600,
                           fontWeight: FontWeight.w600,
                           fontSize: 11,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(Icons.chevron_right_rounded, size: 16, color: Colors.grey.shade400),
+                      Icon(Icons.chevron_right_rounded,
+                          size: 16, color: Colors.grey.shade400),
                     ],
                   ),
                 ],

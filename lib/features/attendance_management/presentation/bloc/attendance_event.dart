@@ -50,7 +50,8 @@ class FilterRosterEvent extends AttendanceEvent {
   });
 
   @override
-  List<Object?> get props => [searchQuery, department, statusFilter, classFilter];
+  List<Object?> get props =>
+      [searchQuery, department, statusFilter, classFilter];
 }
 
 class LoadAttendanceHistoryEvent extends AttendanceEvent {

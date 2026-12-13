@@ -24,7 +24,9 @@ void main() {
     expect(authBloc.state, equals(AuthInitial()));
   });
 
-  test('should emit [AuthLoading, UnauthenticatedState] when CheckAuthStatusEvent is added without session', () async {
+  test(
+      'should emit [AuthLoading, UnauthenticatedState] when CheckAuthStatusEvent is added without session',
+      () async {
     final expectedStates = [
       AuthLoading(),
       UnauthenticatedState(),

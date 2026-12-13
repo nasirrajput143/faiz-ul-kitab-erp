@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -107,7 +108,8 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage =
+              friendlyErrorMessage(e, action: 'load the teacher profile');
           _isLoading = false;
         });
       }
@@ -135,7 +137,11 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+                friendlyErrorMessage(e, action: 'update the teacher status')),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {

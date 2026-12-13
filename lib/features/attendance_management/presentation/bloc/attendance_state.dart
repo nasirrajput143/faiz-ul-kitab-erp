@@ -34,10 +34,14 @@ class AttendanceRosterLoaded extends AttendanceState {
   }) : displayedRoster = displayedRoster ?? roster;
 
   int get totalCount => roster.length;
-  int get presentCount => roster.where((r) => r.status == AttendanceStatus.present).length;
-  int get absentCount => roster.where((r) => r.status == AttendanceStatus.absent).length;
-  int get lateCount => roster.where((r) => r.status == AttendanceStatus.late).length;
-  int get leaveCount => roster.where((r) => r.status == AttendanceStatus.leave).length;
+  int get presentCount =>
+      roster.where((r) => r.status == AttendanceStatus.present).length;
+  int get absentCount =>
+      roster.where((r) => r.status == AttendanceStatus.absent).length;
+  int get lateCount =>
+      roster.where((r) => r.status == AttendanceStatus.late).length;
+  int get leaveCount =>
+      roster.where((r) => r.status == AttendanceStatus.leave).length;
   double get attendanceRate =>
       totalCount > 0 ? ((presentCount + lateCount) / totalCount * 100) : 0.0;
 

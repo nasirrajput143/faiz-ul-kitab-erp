@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/features/notices/data/datasources/notices_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/notices/data/models/notice_model.dart';
@@ -11,7 +11,8 @@ class NoticeCreationPage extends StatefulWidget {
 }
 
 class _NoticeCreationPageState extends State<NoticeCreationPage> {
-  final NoticesRemoteDataSource _noticesDataSource = NoticesRemoteDataSourceImpl();
+  final NoticesRemoteDataSource _noticesDataSource =
+      NoticesRemoteDataSourceImpl();
 
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
@@ -24,9 +25,22 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
 
   bool _isSubmitting = false;
 
-  final List<String> _categories = ['General', 'Academic', 'Attendance', 'Hifz', 'Finance', 'Event'];
+  final List<String> _categories = [
+    'General',
+    'Academic',
+    'Attendance',
+    'Hifz',
+    'Finance',
+    'Event'
+  ];
   final List<String> _priorities = ['Normal', 'Important', 'Urgent'];
-  final List<String> _audiences = ['All', 'Students', 'Teachers', 'Parents', 'Accountant'];
+  final List<String> _audiences = [
+    'All',
+    'Students',
+    'Teachers',
+    'Parents',
+    'Accountant'
+  ];
 
   Future<void> _submitNotice() async {
     if (!_formKey.currentState!.validate()) return;
@@ -40,7 +54,9 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
         category: _category,
         priority: _priority,
         targetAudience: _targetAudience,
-        targetDepartment: _departmentController.text.trim().isEmpty ? null : _departmentController.text.trim(),
+        targetDepartment: _departmentController.text.trim().isEmpty
+            ? null
+            : _departmentController.text.trim(),
         authorName: 'Administrator',
         createdAt: DateTime.now(),
       );
@@ -59,7 +75,8 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Publish Failed: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Publish Failed: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -81,7 +98,8 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
                 elevation: 1.5,
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -90,7 +108,8 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                     children: [
                       const Text(
                         'Announcement Details / اعلانی تفصیلات',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
@@ -100,7 +119,8 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.title_rounded),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -111,7 +131,8 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.description_rounded),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 14),
                       Row(
@@ -119,8 +140,12 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               value: _category,
-                              items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                              onChanged: (v) => setState(() => _category = v ?? 'General'),
+                              items: _categories
+                                  .map((c) => DropdownMenuItem(
+                                      value: c, child: Text(c)))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _category = v ?? 'General'),
                               decoration: const InputDecoration(
                                 labelText: 'Category',
                                 border: OutlineInputBorder(),
@@ -131,8 +156,12 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               value: _priority,
-                              items: _priorities.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                              onChanged: (v) => setState(() => _priority = v ?? 'Normal'),
+                              items: _priorities
+                                  .map((p) => DropdownMenuItem(
+                                      value: p, child: Text(p)))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _priority = v ?? 'Normal'),
                               decoration: const InputDecoration(
                                 labelText: 'Priority',
                                 border: OutlineInputBorder(),
@@ -144,20 +173,26 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                       const SizedBox(height: 14),
                       DropdownButtonFormField<String>(
                         value: _targetAudience,
-                        items: _audiences.map((a) => DropdownMenuItem(value: a, child: Text(a))).toList(),
-                        onChanged: (v) => setState(() => _targetAudience = v ?? 'All'),
+                        items: _audiences
+                            .map((a) =>
+                                DropdownMenuItem(value: a, child: Text(a)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setState(() => _targetAudience = v ?? 'All'),
                         decoration: const InputDecoration(
                           labelText: 'Target Audience / ہدف سامعین',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.group_rounded),
                         ),
                       ),
-                      if (_targetAudience == 'Students' || _targetAudience == 'Teachers') ...[
+                      if (_targetAudience == 'Students' ||
+                          _targetAudience == 'Teachers') ...[
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _departmentController,
                           decoration: const InputDecoration(
-                            labelText: 'Department Filter (Optional, e.g. Hifz-ul-Quran)',
+                            labelText:
+                                'Department Filter (Optional, e.g. Hifz-ul-Quran)',
                             border: OutlineInputBorder(),
                             prefixIcon: Icon(Icons.account_tree_rounded),
                           ),
@@ -168,7 +203,6 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                 ),
               ),
               const SizedBox(height: 20),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -176,13 +210,20 @@ class _NoticeCreationPageState extends State<NoticeCreationPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: _isSubmitting ? null : _submitNotice,
                   icon: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
                       : const Icon(Icons.send_rounded),
-                  label: Text(_isSubmitting ? 'Publishing...' : 'Publish Announcement / اعلان نشر کریں'),
+                  label: Text(_isSubmitting
+                      ? 'Publishing...'
+                      : 'Publish Announcement / اعلان نشر کریں'),
                 ),
               ),
             ],

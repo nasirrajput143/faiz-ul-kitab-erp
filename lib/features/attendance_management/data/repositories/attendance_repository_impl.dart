@@ -39,7 +39,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   @override
   Future<void> submitAttendance(List<AttendanceRecord> records) async {
-    final models = records.map((r) => AttendanceRecordModel.fromEntity(r)).toList();
+    final models =
+        records.map((r) => AttendanceRecordModel.fromEntity(r)).toList();
 
     if (remoteDataSource != null) {
       // Must not silently swallow errors. If Supabase fails, propagate to show error state.

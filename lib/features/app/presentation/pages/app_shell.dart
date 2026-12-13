@@ -34,7 +34,6 @@ class AppShell extends StatelessWidget {
     final homePath = _getHomePathForCurrentRole(context);
     return location == homePath ||
         location == RouteNames.dashboardPath ||
-        location == RouteNames.homePath ||
         location == RouteNames.teacherPortalPath ||
         location == RouteNames.studentPortalPath ||
         location == RouteNames.parentPortalPath;
@@ -66,4 +65,3 @@ class AppShell extends StatelessWidget {
     );
   }
 }
-

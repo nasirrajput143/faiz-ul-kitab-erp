@@ -96,7 +96,7 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                     const PortalHeroHeader(
                       title: 'Reports & Institutional Analytics',
                       subtitle:
-                          'Comprehensive PDF/Excel Exports, Rosters & Audit Summaries',
+                          'Comprehensive PDF/Excel Exports, Rosters & Summaries',
                       roleBadge: 'PORTAL / شعبہ رپورٹس',
                       icon: Icons.analytics_rounded,
                     ),
@@ -159,8 +159,8 @@ class _ReportsOverviewViewState extends State<ReportsOverviewView> {
                           onTap: () => _selectCategory(ReportCategory.faculty),
                         ),
                         ShortcutItem(
-                          label: 'Audit & Summary',
-                          urduLabel: 'آڈٹ سمری',
+                          label: 'Summary',
+                          urduLabel: 'خلاصہ',
                           icon: Icons.summarize_rounded,
                           color: Colors.blueGrey,
                           onTap: () => _selectCategory(null),

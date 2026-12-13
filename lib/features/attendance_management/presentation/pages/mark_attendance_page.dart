@@ -226,7 +226,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
           children: [
             // Filter and Control Header Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
               color: theme.cardColor,
               child: Column(
                 children: [
@@ -248,7 +249,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                             ),
                           ],
                           selected: {_selectedType},
-                          onSelectionChanged: (set) => _onTypeChanged(set.first),
+                          onSelectionChanged: (set) =>
+                              _onTypeChanged(set.first),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -256,7 +258,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                         onTap: () => _pickDate(context),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
                             border: Border.all(color: theme.dividerColor),
                             borderRadius: BorderRadius.circular(10),
@@ -264,11 +267,13 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.event_rounded, size: 16, color: AppColors.primary),
+                              const Icon(Icons.event_rounded,
+                                  size: 16, color: AppColors.primary),
                               const SizedBox(width: 6),
                               Text(
                                 '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                             ],
                           ),
@@ -287,7 +292,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                           controller: _searchController,
                           decoration: InputDecoration(
                             hintText: 'Search name or roll #...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            prefixIcon:
+                                const Icon(Icons.search_rounded, size: 20),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.clear, size: 18),
@@ -297,8 +303,10 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                                     },
                                   )
                                 : null,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 12),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
                             isDense: true,
                           ),
                           onChanged: _onSearchChanged,
@@ -311,8 +319,10 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                           value: _selectedDepartment,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 10),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
                             isDense: true,
                           ),
                           items: _departments.map((dept) {
@@ -339,13 +349,17 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                       children: [
                         _buildFilterChip('All / تمام', 'all'),
                         const SizedBox(width: 6),
-                        _buildFilterChip('Present / حاضر', 'present', color: Colors.green.shade700),
+                        _buildFilterChip('Present / حاضر', 'present',
+                            color: Colors.green.shade700),
                         const SizedBox(width: 6),
-                        _buildFilterChip('Absent / غیر حاضر', 'absent', color: Colors.red.shade700),
+                        _buildFilterChip('Absent / غیر حاضر', 'absent',
+                            color: Colors.red.shade700),
                         const SizedBox(width: 6),
-                        _buildFilterChip('Late / تاخیر', 'late', color: Colors.amber.shade800),
+                        _buildFilterChip('Late / تاخیر', 'late',
+                            color: Colors.amber.shade800),
                         const SizedBox(width: 6),
-                        _buildFilterChip('Leave / رخصت', 'leave', color: Colors.blue.shade700),
+                        _buildFilterChip('Leave / رخصت', 'leave',
+                            color: Colors.blue.shade700),
                       ],
                     ),
                   ),
@@ -385,16 +399,19 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.person_off_rounded, size: 48, color: Colors.grey.shade400),
+                            Icon(Icons.person_off_rounded,
+                                size: 48, color: Colors.grey.shade400),
                             const SizedBox(height: 12),
                             Text(
                               'No matching persons found.',
-                              style: theme.textTheme.titleMedium?.copyWith(color: Colors.grey.shade600),
+                              style: theme.textTheme.titleMedium
+                                  ?.copyWith(color: Colors.grey.shade600),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               'Try adjusting your search query, department or status filter.',
-                              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade500),
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: Colors.grey.shade500),
                             ),
                           ],
                         ),
@@ -405,24 +422,30 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                       children: [
                         // Roster Stats Bar
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16.0, vertical: 8.0),
                           color: theme.scaffoldBackgroundColor,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 '${displayedRoster.length} Listed / فہرست',
-                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               Row(
                                 children: [
-                                  _buildStatBadge('P: ${state.presentCount}', Colors.green.shade700),
+                                  _buildStatBadge('P: ${state.presentCount}',
+                                      Colors.green.shade700),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('A: ${state.absentCount}', Colors.red.shade700),
+                                  _buildStatBadge('A: ${state.absentCount}',
+                                      Colors.red.shade700),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('L: ${state.lateCount}', Colors.amber.shade800),
+                                  _buildStatBadge('L: ${state.lateCount}',
+                                      Colors.amber.shade800),
                                   const SizedBox(width: 6),
-                                  _buildStatBadge('Lv: ${state.leaveCount}', Colors.blue.shade700),
+                                  _buildStatBadge('Lv: ${state.leaveCount}',
+                                      Colors.blue.shade700),
                                 ],
                               ),
                             ],
@@ -467,13 +490,17 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
                   width: double.infinity,
                   color: theme.cardColor,
                   child: AppButton(
-                    text: isSaving ? 'Saving to Database...' : 'Save Attendance Roster / محفوظ کریں',
+                    text: isSaving
+                        ? 'Saving to Database...'
+                        : 'Save Attendance Roster / محفوظ کریں',
                     icon: Icons.save_rounded,
                     isLoading: isSaving,
                     onPressed: isSaving
                         ? null
                         : () {
-                            context.read<AttendanceBloc>().add(SubmitAttendanceRoster());
+                            context
+                                .read<AttendanceBloc>()
+                                .add(SubmitAttendanceRoster());
                           },
                   ),
                 );
@@ -515,7 +542,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+        style:
+            TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
       ),
     );
   }

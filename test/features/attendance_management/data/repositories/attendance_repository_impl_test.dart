@@ -82,7 +82,8 @@ void main() {
   });
 
   group('AttendanceRepositoryImpl', () {
-    test('getDailyRoster returns remote roster when remoteDataSource succeeds', () async {
+    test('getDailyRoster returns remote roster when remoteDataSource succeeds',
+        () async {
       final result = await repository.getDailyRoster(DateTime.now());
 
       expect(result.length, equals(2));
@@ -90,7 +91,8 @@ void main() {
       expect(result.first.personId, equals('uuid_std_1'));
     });
 
-    test('getDailyRoster propagates remote errors (no silent local fallback)', () async {
+    test('getDailyRoster propagates remote errors (no silent local fallback)',
+        () async {
       fakeRemoteDataSource.shouldThrow = true;
 
       expect(
@@ -100,7 +102,8 @@ void main() {
       );
     });
 
-    test('submitAttendance calls remoteDataSource and records submitted items', () async {
+    test('submitAttendance calls remoteDataSource and records submitted items',
+        () async {
       final records = [
         AttendanceRecord(
           id: 'rem_1',
@@ -117,10 +120,13 @@ void main() {
       await repository.submitAttendance(records);
 
       expect(fakeRemoteDataSource.submittedRecords.length, equals(1));
-      expect(fakeRemoteDataSource.submittedRecords.first.status, equals(AttendanceStatus.leave));
+      expect(fakeRemoteDataSource.submittedRecords.first.status,
+          equals(AttendanceStatus.leave));
     });
 
-    test('submitAttendance throws and does not silently swallow database errors', () async {
+    test(
+        'submitAttendance throws and does not silently swallow database errors',
+        () async {
       fakeRemoteDataSource.shouldThrow = true;
 
       final records = [
@@ -143,7 +149,8 @@ void main() {
     });
 
     test('getAttendanceStats accurately computes daily statistics', () async {
-      final stats = await repository.getAttendanceStats(date: DateTime(2026, 11, 28));
+      final stats =
+          await repository.getAttendanceStats(date: DateTime(2026, 11, 28));
 
       expect(stats['total'], equals(2));
       expect(stats['present'], equals(1));

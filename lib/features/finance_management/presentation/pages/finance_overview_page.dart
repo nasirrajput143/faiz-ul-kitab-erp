@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_local_datasource.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/datasources/finance_remote_datasource.dart';
@@ -84,7 +85,8 @@ class FinanceOverviewView extends StatelessWidget {
                   // Professional Finance Hero Header
                   const PortalHeroHeader(
                     title: 'Financial Management & Accounts',
-                    subtitle: 'Institutional Ledger • Collections & Accounts Suite',
+                    subtitle:
+                        'Institutional Ledger • Collections & Accounts Suite',
                     roleBadge: 'ACCOUNTANT / خزانچی',
                     icon: Icons.account_balance_rounded,
                   ),
@@ -126,14 +128,16 @@ class FinanceOverviewView extends StatelessWidget {
                         urduLabel: 'مالیاتی رپورٹس',
                         icon: Icons.analytics_rounded,
                         color: Colors.purple,
-                        onTap: () => context.pushNamed(RouteNames.reportsOverview),
+                        onTap: () =>
+                            context.pushNamed(RouteNames.reportsOverview),
                       ),
                       ShortcutItem(
                         label: 'Expense Ledger',
                         urduLabel: 'اخراجات کھاتہ',
                         icon: Icons.account_balance_wallet_rounded,
                         color: Colors.red.shade700,
-                        onTap: () => context.pushNamed(RouteNames.expenseLedger),
+                        onTap: () =>
+                            context.pushNamed(RouteNames.expenseLedger),
                       ),
                       ShortcutItem(
                         label: 'Notices',
@@ -148,7 +152,8 @@ class FinanceOverviewView extends StatelessWidget {
 
                   Text(
                     'Financial Summary / مالیاتی خلاصہ',
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   LayoutBuilder(
@@ -164,25 +169,26 @@ class FinanceOverviewView extends StatelessWidget {
                         children: [
                           FinanceSummaryCardWidget(
                             title: 'Fee Collection',
-                            amount: 'Rs. ${(state.totalCollected / 1000).toStringAsFixed(0)}K',
+                            amount: formatPkrCompact(state.totalCollected),
                             icon: Icons.account_balance_wallet_rounded,
                             color: Colors.green.shade700,
                           ),
                           FinanceSummaryCardWidget(
                             title: 'Outstanding Dues',
-                            amount: 'Rs. ${(state.totalOutstanding / 1000).toStringAsFixed(0)}K',
+                            amount: formatPkrCompact(state.totalOutstanding),
                             icon: Icons.pending_actions_rounded,
                             color: Colors.red.shade700,
                           ),
                           FinanceSummaryCardWidget(
                             title: 'Monthly Expenses',
-                            amount: 'Rs. ${(state.totalExpenses / 1000).toStringAsFixed(0)}K',
+                            amount: formatPkrCompact(state.totalExpenses),
                             icon: Icons.receipt_long_rounded,
                             color: Colors.orange.shade800,
                           ),
                           FinanceSummaryCardWidget(
                             title: 'Net Balance',
-                            amount: 'Rs. ${((state.totalCollected - state.totalExpenses) / 1000).toStringAsFixed(0)}K',
+                            amount: formatPkrCompact(
+                                state.totalCollected - state.totalExpenses),
                             icon: Icons.trending_up_rounded,
                             color: primaryColor,
                           ),
@@ -196,7 +202,8 @@ class FinanceOverviewView extends StatelessWidget {
                     children: [
                       Text(
                         'Recent Transactions / حالیہ لین دین',
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.receipt_long_rounded, size: 18),
@@ -210,7 +217,8 @@ class FinanceOverviewView extends StatelessWidget {
                   const SizedBox(height: 8),
                   Card(
                     elevation: 1.5,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                     child: state.transactions.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.all(24.0),
@@ -225,26 +233,40 @@ class FinanceOverviewView extends StatelessWidget {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: state.transactions.length,
-                            separatorBuilder: (context, index) => const Divider(height: 1),
+                            separatorBuilder: (context, index) =>
+                                const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final tx = state.transactions[index];
-                              final isIncome = tx.type == TransactionType.income;
+                              final isIncome =
+                                  tx.type == TransactionType.income;
                               return ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: isIncome ? Colors.green.shade100 : Colors.red.shade100,
+                                  backgroundColor: isIncome
+                                      ? Colors.green.shade100
+                                      : Colors.red.shade100,
                                   child: Icon(
-                                    isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                                    color: isIncome ? Colors.green.shade800 : Colors.red.shade800,
+                                    isIncome
+                                        ? Icons.arrow_downward_rounded
+                                        : Icons.arrow_upward_rounded,
+                                    color: isIncome
+                                        ? Colors.green.shade800
+                                        : Colors.red.shade800,
                                     size: 20,
                                   ),
                                 ),
-                                title: Text(tx.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                                subtitle: Text('${tx.category} • Ref: ${tx.referenceNumber}'),
+                                title: Text(tx.title,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                            fontWeight: FontWeight.bold)),
+                                subtitle: Text(
+                                    '${tx.category} • Ref: ${tx.referenceNumber}'),
                                 trailing: Text(
-                                  '${isIncome ? '+' : '-'} Rs. ${tx.amount.toStringAsFixed(0)}',
+                                  '${isIncome ? '+' : '-'} ${formatPkr(tx.amount)}',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    color: isIncome ? Colors.green.shade800 : Colors.red.shade800,
+                                    color: isIncome
+                                        ? Colors.green.shade800
+                                        : Colors.red.shade800,
                                   ),
                                 ),
                               );

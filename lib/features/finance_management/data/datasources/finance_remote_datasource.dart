@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/data/models/financial_transaction_model.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/fee_voucher.dart';
@@ -86,6 +88,23 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
       throw Exception(
         'No fee voucher found for "$key". Enter a valid voucher ID or a '
         'roll number with an outstanding balance.',
+      );
+    }
+
+    // Phase 5 overpayment block: never collect more than the balance
+    // still due on this voucher (checked against the live record, so
+    // a stale screen cannot over-collect either).
+    if (amountPaid > voucher.remainingAmount) {
+      throw UserFacingException(
+        urduMessage: voucher.remainingAmount <= 0
+            ? 'اس واؤچر کی فیس پہلے ہی مکمل ادا ہو چکی ہے۔'
+            : 'رقم بقایا (${formatPkr(voucher.remainingAmount)}) سے زیادہ ہے۔ '
+                'براہ کرم درست رقم درج کریں۔',
+        englishMessage: voucher.remainingAmount <= 0
+            ? 'This voucher is already fully paid.'
+            : 'Amount exceeds the remaining balance '
+                '(${formatPkr(voucher.remainingAmount)}). '
+                'Please enter the correct amount.',
       );
     }
 

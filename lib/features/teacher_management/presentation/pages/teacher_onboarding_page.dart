@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/network/network_info.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/datasources/teacher_local_datasource.dart';
@@ -122,7 +123,7 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   hintText: 'Full Name (e.g. Maulana Bilal)',
                   labelText: 'Teacher Name',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter full name' : null,
+                      requiredFieldValidator(val, label: 'Full name'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -130,7 +131,7 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   hintText: 'Employee ID (e.g. EMP-004)',
                   labelText: 'Employee ID',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter employee ID' : null,
+                      requiredFieldValidator(val, label: 'Employee ID'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -138,7 +139,7 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   hintText: 'Designation (e.g. Senior Lecturer)',
                   labelText: 'Designation',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter designation' : null,
+                      requiredFieldValidator(val, label: 'Designation'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -146,7 +147,7 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   hintText: 'Department (e.g. Hifz Department)',
                   labelText: 'Department',
                   validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter department' : null,
+                      requiredFieldValidator(val, label: 'Department'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
@@ -154,17 +155,15 @@ class _TeacherOnboardingViewState extends State<TeacherOnboardingView> {
                   hintText: 'Phone Number',
                   labelText: 'Contact Phone',
                   keyboardType: TextInputType.phone,
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Enter phone number' : null,
+                  validator: (val) => pakistaniPhoneValidator(val),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
                   controller: _qualificationController,
                   hintText: 'Academic Qualification',
                   labelText: 'Qualification',
-                  validator: (val) => val == null || val.isEmpty
-                      ? 'Enter qualification'
-                      : null,
+                  validator: (val) =>
+                      requiredFieldValidator(val, label: 'Qualification'),
                 ),
                 const SizedBox(height: 28),
                 BlocBuilder<TeacherBloc, TeacherState>(

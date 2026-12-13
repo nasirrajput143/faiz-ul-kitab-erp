@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
+import 'package:faiz_ul_kitab/core/utils/money_format.dart';
+import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_button.dart';
 import 'package:faiz_ul_kitab/core/ui/atoms/app_text_field.dart';
@@ -69,8 +71,8 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
           title: const Text('Payment Recorded / ادائیگی درج ہو گئی'),
           content: Text(
             '$message\n\n${voucher.studentName} (${voucher.rollNumber})\n'
-            'Paid: PKR ${voucher.paidAmount.toStringAsFixed(0)} of '
-            'PKR ${voucher.totalAmount.toStringAsFixed(0)}',
+            'Paid: ${formatPkr(voucher.paidAmount)} of '
+            '${formatPkr(voucher.totalAmount)}',
           ),
           actions: [
             TextButton.icon(
@@ -106,7 +108,9 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
 
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
-      final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+      final amount =
+          double.tryParse(_amountController.text.trim().replaceAll(',', '')) ??
+              0.0;
       context.read<FinanceBloc>().add(
             SubmitFeePaymentEvent(
               voucherId: _voucherIdController.text.trim(),
@@ -151,23 +155,19 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
                   controller: _voucherIdController,
                   hintText: 'Enter voucher ID or student roll number',
                   labelText: 'Voucher ID or Roll Number',
-                  validator: (val) => val == null || val.trim().isEmpty
-                      ? 'Please enter voucher ID or roll number'
-                      : null,
+                  validator: (val) => requiredFieldValidator(val,
+                      label: 'Voucher ID or roll number'),
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
                   controller: _amountController,
                   hintText: 'Amount Paid (e.g. 5000)',
-                  labelText: 'Amount (Rs.)',
+                  labelText: 'Amount (PKR)',
                   keyboardType: TextInputType.number,
-                  validator: (val) {
-                    if (val == null || val.isEmpty)
-                      return 'Please enter amount';
-                    if (double.tryParse(val) == null)
-                      return 'Invalid numeric amount';
-                    return null;
-                  },
+                  // Positive amount here; the overpayment block
+                  // (amount > remaining balance) is enforced in the
+                  // datasource against the live voucher.
+                  validator: (val) => feePaymentValidator(val),
                 ),
                 const SizedBox(height: 28),
                 BlocBuilder<FinanceBloc, FinanceState>(

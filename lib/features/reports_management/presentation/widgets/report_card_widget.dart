@@ -46,8 +46,8 @@ class ReportCardWidget extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: badgeColor.withAlpha(20),
                           borderRadius: BorderRadius.circular(6),
@@ -116,7 +116,8 @@ class ReportCardWidget extends StatelessWidget {
       context: context,
       builder: (context) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 550),
             padding: const EdgeInsets.all(24),
@@ -131,7 +132,8 @@ class ReportCardWidget extends StatelessWidget {
                       CircleAvatar(
                         radius: 22,
                         backgroundColor: theme.primaryColor,
-                        child: const Icon(Icons.school_rounded, color: Colors.white),
+                        child: const Icon(Icons.school_rounded,
+                            color: Colors.white),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -147,7 +149,8 @@ class ReportCardWidget extends StatelessWidget {
                             ),
                             Text(
                               'Official Institutional Report & Analysis Card',
-                              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(fontSize: 11),
                             ),
                           ],
                         ),
@@ -163,15 +166,19 @@ class ReportCardWidget extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('Doc Ref: ${report.id.toUpperCase()}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                      Text('Date: ${report.generatedDate.day}/${report.generatedDate.month}/${report.generatedDate.year}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 12)),
+                      Text(
+                          'Date: ${report.generatedDate.day}/${report.generatedDate.month}/${report.generatedDate.year}',
                           style: const TextStyle(fontSize: 12)),
                     ],
                   ),
                   const SizedBox(height: 12),
 
                   // Title & Description
-                  Text(report.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(report.title,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   Text(report.description, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 16),
@@ -185,15 +192,22 @@ class ReportCardWidget extends StatelessWidget {
                     child: Column(
                       children: report.summaryMetrics.entries.map((e) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+                            border: Border(
+                                bottom:
+                                    BorderSide(color: Colors.grey.shade200)),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text(e.value, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text(e.key,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              Text(e.value,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold)),
                             ],
                           ),
                         );
@@ -206,8 +220,10 @@ class ReportCardWidget extends StatelessWidget {
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('_________________\nController Examinations', style: TextStyle(fontSize: 11)),
-                      Text('_________________\nExecutive Director', style: TextStyle(fontSize: 11)),
+                      Text('_________________\nController Examinations',
+                          style: TextStyle(fontSize: 11)),
+                      Text('_________________\nExecutive Director',
+                          style: TextStyle(fontSize: 11)),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -232,7 +248,8 @@ class ReportCardWidget extends StatelessWidget {
                           Navigator.of(context).pop();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Sending Report Voucher to system printer...'),
+                              content: Text(
+                                  'Sending Report Voucher to system printer...'),
                               backgroundColor: Colors.green,
                             ),
                           );

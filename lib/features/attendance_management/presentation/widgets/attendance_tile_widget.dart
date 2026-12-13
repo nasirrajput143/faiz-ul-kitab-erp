@@ -48,7 +48,10 @@ class AttendanceTileWidget extends StatelessWidget {
                   backgroundColor: statusColor.withOpacity(0.15),
                   child: Text(
                     record.name.isNotEmpty ? record.name[0].toUpperCase() : 'S',
-                    style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                        color: statusColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -58,20 +61,23 @@ class AttendanceTileWidget extends StatelessWidget {
                     children: [
                       Text(
                         record.name,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'ID: ${record.rollOrEmployeeNumber} • ${record.departmentOrGrade}',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.textTheme.bodySmall?.color?.withOpacity(0.75),
+                          color: theme.textTheme.bodySmall?.color
+                              ?.withOpacity(0.75),
                         ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: statusColor.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),

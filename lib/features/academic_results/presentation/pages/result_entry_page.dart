@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
@@ -17,12 +17,16 @@ class ResultEntryPage extends StatefulWidget {
 }
 
 class _ResultEntryPageState extends State<ResultEntryPage> {
-  final ResultsRemoteDataSource _resultsDataSource = ResultsRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
+  final ResultsRemoteDataSource _resultsDataSource =
+      ResultsRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
 
   final _formKey = GlobalKey<FormState>();
-  final _examTitleController = TextEditingController(text: 'Mid-Term Examination 2026');
+  final _examTitleController =
+      TextEditingController(text: 'Mid-Term Examination 2026');
   final _subjectController = TextEditingController(text: 'Tajweed & Qiraat');
   final _totalMarksController = TextEditingController(text: '100');
   final _obtainedMarksController = TextEditingController();
@@ -93,7 +97,9 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
         totalMarks: total,
         obtainedMarks: obtained,
         percentage: percent,
-        grade: percent >= 90 ? 'A+' : (percent >= 80 ? 'A' : (percent >= 70 ? 'B' : 'C')),
+        grade: percent >= 90
+            ? 'A+'
+            : (percent >= 80 ? 'A' : (percent >= 70 ? 'B' : 'C')),
         teacherRemarks: _remarksController.text.trim(),
         examDate: DateTime.now(),
       );
@@ -103,7 +109,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Result submitted for ${_selectedStudent!.fullName} (Grade: ${newResult.grade})'),
+            content: Text(
+                'Result submitted for ${_selectedStudent!.fullName} (Grade: ${newResult.grade})'),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -137,7 +144,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Card(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       elevation: 1.5,
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -146,7 +154,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                           children: [
                             const Text(
                               'Select Student / طالب علم منتخب کریں',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 10),
                             DropdownButtonFormField<StudentModel>(
@@ -154,10 +163,12 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                               items: _students.map((s) {
                                 return DropdownMenuItem(
                                   value: s,
-                                  child: Text('${s.fullName} (${s.rollNumber})'),
+                                  child:
+                                      Text('${s.fullName} (${s.rollNumber})'),
                                 );
                               }).toList(),
-                              onChanged: (val) => setState(() => _selectedStudent = val),
+                              onChanged: (val) =>
+                                  setState(() => _selectedStudent = val),
                               decoration: const InputDecoration(
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.person_rounded),
@@ -168,9 +179,9 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
                     Card(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       elevation: 1.5,
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -179,7 +190,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                           children: [
                             const Text(
                               'Exam Details / امتحانی تفصیلات',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -189,7 +201,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.event_note_rounded),
                               ),
-                              validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
@@ -199,7 +212,8 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                                 border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.menu_book_rounded),
                               ),
-                              validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -212,7 +226,9 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                                       labelText: 'Total Marks',
                                       border: OutlineInputBorder(),
                                     ),
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    validator: (v) => v == null || v.isEmpty
+                                        ? 'Required'
+                                        : null,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -224,7 +240,9 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                                       labelText: 'Obtained Marks',
                                       border: OutlineInputBorder(),
                                     ),
-                                    validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                                    validator: (v) => v == null || v.isEmpty
+                                        ? 'Required'
+                                        : null,
                                   ),
                                 ),
                               ],
@@ -244,7 +262,6 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -252,13 +269,20 @@ class _ResultEntryPageState extends State<ResultEntryPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: _isSubmitting ? null : _submitResult,
                         icon: _isSubmitting
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2))
                             : const Icon(Icons.check_circle_rounded),
-                        label: Text(_isSubmitting ? 'Submitting...' : 'Save Result / نتیجہ محفوظ کریں'),
+                        label: Text(_isSubmitting
+                            ? 'Submitting...'
+                            : 'Save Result / نتیجہ محفوظ کریں'),
                       ),
                     ),
                   ],

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
 
@@ -68,8 +69,50 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
     return TeacherModel.fromJson(Map<String, dynamic>.from(data));
   }
 
+  /// Phase 5 duplicate guard: blocks saving when another teacher
+  /// already has this employee ID (case-/space-insensitive, matching
+  /// the unique index in supabase/phase5_trust_foundation.sql, which is
+  /// the backstop if two saves race). [excludeTeacherId] is for a
+  /// future edit form, so keeping your own employee ID stays allowed.
+  /// A failed check query propagates (fail closed) rather than letting
+  /// a possible duplicate through.
+  Future<void> _ensureEmployeeIdAvailable(
+    String employeeId, {
+    String? excludeTeacherId,
+  }) async {
+    final id = employeeId.trim();
+    if (id.isEmpty) return;
+    // Escape LIKE wildcards so an ID like 'EMP_1' matches literally.
+    final pattern = id
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    final rows = await _client
+        .from('teachers')
+        .select('id, name, employee_id')
+        .ilike('employee_id', pattern)
+        .limit(5);
+    for (final row in rows as List) {
+      final map = Map<String, dynamic>.from(row as Map);
+      final existingId = map['id']?.toString() ?? '';
+      if (excludeTeacherId != null && existingId == excludeTeacherId) {
+        continue;
+      }
+      final existingName = map['name']?.toString().trim() ?? '';
+      throw DuplicateRecordException(
+        urduMessage:
+            'یہ ملازم نمبر ($id) پہلے سے موجود ہے۔ براہ کرم مختلف نمبر درج کریں۔',
+        englishMessage: existingName.isEmpty
+            ? 'Employee ID $id already exists. Please use a different one.'
+            : 'Employee ID $id already belongs to $existingName. '
+                'Please use a different one.',
+      );
+    }
+  }
+
   @override
   Future<void> addTeacher(TeacherModel teacher) async {
+    await _ensureEmployeeIdAvailable(teacher.employeeId);
     // PostgREST insert must throw on failure and never be silently swallowed.
     await _client.from('teachers').insert(teacher.toSupabaseJson());
   }

@@ -23,7 +23,8 @@ void main() {
       expect(testModel, isA<AttendanceRecord>());
     });
 
-    test('fromJson should correctly parse all 8 fields from valid JSON map', () {
+    test('fromJson should correctly parse all 8 fields from valid JSON map',
+        () {
       final json = {
         'id': validUuid,
         'person_id': validPersonUuid,
@@ -49,16 +50,21 @@ void main() {
       expect(result.departmentOrGrade, equals('Hifz Department'));
     });
 
-    test('fromJson should handle absent, late, leave and case-insensitivity', () {
+    test('fromJson should handle absent, late, leave and case-insensitivity',
+        () {
       final jsonAbsent = {'status': 'absent'};
       final jsonLate = {'status': 'LATE'};
       final jsonLeave = {'status': 'Leave'};
       final jsonInvalid = {'status': 'unknown_status'};
 
-      expect(AttendanceRecordModel.fromJson(jsonAbsent).status, equals(AttendanceStatus.absent));
-      expect(AttendanceRecordModel.fromJson(jsonLate).status, equals(AttendanceStatus.late));
-      expect(AttendanceRecordModel.fromJson(jsonLeave).status, equals(AttendanceStatus.leave));
-      expect(AttendanceRecordModel.fromJson(jsonInvalid).status, equals(AttendanceStatus.present));
+      expect(AttendanceRecordModel.fromJson(jsonAbsent).status,
+          equals(AttendanceStatus.absent));
+      expect(AttendanceRecordModel.fromJson(jsonLate).status,
+          equals(AttendanceStatus.late));
+      expect(AttendanceRecordModel.fromJson(jsonLeave).status,
+          equals(AttendanceStatus.leave));
+      expect(AttendanceRecordModel.fromJson(jsonInvalid).status,
+          equals(AttendanceStatus.present));
     });
 
     test('toJson should output correct map with ISO8601 date string', () {
@@ -74,7 +80,9 @@ void main() {
       expect(json['date'], equals(testDate.toIso8601String()));
     });
 
-    test('toSupabaseJson should format date as YYYY-MM-DD and preserve valid UUID', () {
+    test(
+        'toSupabaseJson should format date as YYYY-MM-DD and preserve valid UUID',
+        () {
       final supabaseJson = testModel.toSupabaseJson();
 
       expect(supabaseJson['id'], equals(validUuid));
@@ -84,7 +92,9 @@ void main() {
       expect(supabaseJson['department_or_grade'], equals('Hifz Department'));
     });
 
-    test('toSupabaseJson should omit non-UUID or empty id for database auto-generation', () {
+    test(
+        'toSupabaseJson should omit non-UUID or empty id for database auto-generation',
+        () {
       final nonUuidModel = AttendanceRecordModel(
         id: 'att_temp_123',
         personId: validPersonUuid,

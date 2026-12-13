@@ -18,7 +18,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       final settings = await repository.getSettings();
       emit(SettingsLoaded(settings));
     } catch (e) {
-      emit(SettingsError('Failed to load settings: ${e.toString()}'));
+      emit(SettingsError(
+          'ترتیبات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔ '
+          '(Failed to load settings: $e)'));
     }
   }
 
@@ -27,9 +29,15 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     emit(SettingsLoading());
     try {
       await repository.updateSettings(event.settings);
-      emit(const SettingsUpdateSuccess('System settings updated successfully!'));
+      emit(const SettingsUpdateSuccess(
+          'ترتیبات محفوظ ہو گئیں۔ Settings saved successfully.'));
+      // Phase 5: re-emit Loaded so the page keeps showing the (saved)
+      // form instead of going blank after a successful save.
+      emit(SettingsLoaded(event.settings));
     } catch (e) {
-      emit(SettingsError('Failed to update settings: ${e.toString()}'));
+      emit(SettingsError(
+          'ترتیبات محفوظ نہیں ہو سکیں۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔ '
+          '(Failed to save settings: $e)'));
     }
   }
 }

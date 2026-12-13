@@ -40,8 +40,7 @@ void main() {
     );
   });
 
-  test('getStudentByEmail throws instead of guessing a demo student',
-      () async {
+  test('getStudentByEmail throws instead of guessing a demo student', () async {
     expect(
       () => remoteDataSource.getStudentByEmail('ali@example.com'),
       throwsA(predicate(

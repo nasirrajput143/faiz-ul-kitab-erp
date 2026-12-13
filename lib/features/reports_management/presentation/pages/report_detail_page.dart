@@ -77,8 +77,8 @@ class ReportDetailPage extends StatelessWidget {
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(
-                          '${report.title} exported to PDF successfully!'),
+                      content:
+                          Text('${report.title} exported to PDF successfully!'),
                       backgroundColor: Colors.green,
                     ),
                   );

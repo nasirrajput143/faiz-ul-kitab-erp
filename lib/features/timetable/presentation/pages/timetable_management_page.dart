@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:faiz_ul_kitab/core/theme/app_colors.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/datasources/timetable_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/timetable/data/models/timetable_model.dart';
@@ -7,14 +7,17 @@ class TimetableManagementPage extends StatefulWidget {
   const TimetableManagementPage({super.key});
 
   @override
-  State<TimetableManagementPage> createState() => _TimetableManagementPageState();
+  State<TimetableManagementPage> createState() =>
+      _TimetableManagementPageState();
 }
 
 class _TimetableManagementPageState extends State<TimetableManagementPage> {
-  final TimetableRemoteDataSource _timetableDataSource = TimetableRemoteDataSourceImpl();
+  final TimetableRemoteDataSource _timetableDataSource =
+      TimetableRemoteDataSourceImpl();
 
   final _formKey = GlobalKey<FormState>();
-  final _departmentController = TextEditingController(text: 'Hifz-ul-Quran (Class 5A)');
+  final _departmentController =
+      TextEditingController(text: 'Hifz-ul-Quran (Class 5A)');
   final _periodController = TextEditingController(text: 'Period 1');
   final _subjectController = TextEditingController(text: 'Sabaq Daur');
   final _teacherController = TextEditingController(text: 'Qari Tariq Ali');
@@ -25,7 +28,14 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
 
   bool _isSubmitting = false;
 
-  final List<String> _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sunday'];
+  final List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Saturday',
+    'Sunday'
+  ];
 
   Future<void> _submitEntry() async {
     if (!_formKey.currentState!.validate()) return;
@@ -49,7 +59,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Timetable period added: ${entry.subject} on ${entry.dayOfWeek}'),
+            content: Text(
+                'Timetable period added: ${entry.subject} on ${entry.dayOfWeek}'),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -79,7 +90,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
                 elevation: 1.5,
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -88,13 +100,18 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                     children: [
                       const Text(
                         'Add Timetable Period / نیا پیریڈ درج کریں',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       const SizedBox(height: 14),
                       DropdownButtonFormField<String>(
                         value: _selectedDay,
-                        items: _weekdays.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-                        onChanged: (v) => setState(() => _selectedDay = v ?? 'Monday'),
+                        items: _weekdays
+                            .map((d) =>
+                                DropdownMenuItem(value: d, child: Text(d)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setState(() => _selectedDay = v ?? 'Monday'),
                         decoration: const InputDecoration(
                           labelText: 'Day of Week',
                           border: OutlineInputBorder(),
@@ -107,7 +124,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                           labelText: 'Department / Class',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -116,7 +134,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                           labelText: 'Period Name (e.g. Period 1, Sabaq)',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -125,7 +144,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                           labelText: 'Subject / سبق',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -134,7 +154,8 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                           labelText: 'Assigned Teacher / استاد',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -173,7 +194,6 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                 ),
               ),
               const SizedBox(height: 20),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -181,13 +201,20 @@ class _TimetableManagementPageState extends State<TimetableManagementPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: _isSubmitting ? null : _submitEntry,
                   icon: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
                       : const Icon(Icons.add_task_rounded),
-                  label: Text(_isSubmitting ? 'Saving...' : 'Add Schedule Period / پیریڈ شامل کریں'),
+                  label: Text(_isSubmitting
+                      ? 'Saving...'
+                      : 'Add Schedule Period / پیریڈ شامل کریں'),
                 ),
               ),
             ],

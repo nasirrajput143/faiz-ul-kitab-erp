@@ -34,7 +34,9 @@ class FakeAdminAuthBloc extends AuthBloc {
 
 void main() {
   group('Student Hifz Department Classification Tests', () {
-    test('StudentModel.fromJson correctly identifies Hifz student even if is_hifz_student is false', () {
+    test(
+        'StudentModel.fromJson correctly identifies Hifz student even if is_hifz_student is false',
+        () {
       final huzaifaJson = {
         'id': 'std-huzaifa-010',
         'full_name': 'huzaifa',
@@ -59,7 +61,9 @@ void main() {
       expect(supabaseMap['is_hifz_student'], isTrue);
     });
 
-    testWidgets('StudentAdmissionPage auto-syncs isHifz switch when department contains Hifz', (tester) async {
+    testWidgets(
+        'StudentAdmissionPage auto-syncs isHifz switch when department contains Hifz',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: StudentAdmissionPage(),
@@ -83,7 +87,9 @@ void main() {
       expect(switchWidget.value, isTrue);
     });
 
-    testWidgets('StudentListPage shows student in Hifz Department when selected', (tester) async {
+    testWidgets(
+        'StudentListPage shows student in Hifz Department when selected',
+        (tester) async {
       tester.view.physicalSize = const Size(1280, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

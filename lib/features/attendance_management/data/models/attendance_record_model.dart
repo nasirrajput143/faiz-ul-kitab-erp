@@ -27,7 +27,8 @@ class AttendanceRecordModel extends AttendanceRecord {
       parsedDate = DateTime.now();
     }
 
-    final rawStatus = (json['status'] as String? ?? 'present').toLowerCase().trim();
+    final rawStatus =
+        (json['status'] as String? ?? 'present').toLowerCase().trim();
     final status = AttendanceStatus.values.firstWhere(
       (e) => e.name.toLowerCase() == rawStatus,
       orElse: () => AttendanceStatus.present,

@@ -24,10 +24,10 @@ class DashboardStatsModel extends DashboardStats {
           (json['staff_attendance_percentage'] as num?)?.toDouble() ?? 0.0,
       monthlyFeeCollected:
           (json['monthly_fee_collected'] as num?)?.toDouble() ?? 0.0,
-      outstandingFees:
-          (json['outstanding_fees'] as num?)?.toDouble() ?? 0.0,
+      outstandingFees: (json['outstanding_fees'] as num?)?.toDouble() ?? 0.0,
       hifzStudentsCount: json['hifz_students_count'] as int? ?? 0,
-      hifzCompletionsThisMonth: json['hifz_completions_this_month'] as int? ?? 0,
+      hifzCompletionsThisMonth:
+          json['hifz_completions_this_month'] as int? ?? 0,
       recentActivities: (json['recent_activities'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??

@@ -41,6 +41,7 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
   String _displayName = '';
   String _displayRoll = '';
   bool _canDelete = false;
+  bool _identityUnresolved = false;
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _identityUnresolved = false;
     });
 
     try {
@@ -67,7 +69,9 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
       if (targetRoll.isEmpty) {
         final authState = context.read<AuthBloc>().state;
         if (authState is AuthenticatedState) {
-          final student =
+          var student =
+              await _studentDataSource.getStudentByUserId(authState.user.id);
+          student ??=
               await _studentDataSource.getStudentByEmail(authState.user.email);
           if (student != null) {
             targetRoll = student.rollNumber;
@@ -76,9 +80,20 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
         }
       }
 
+      // Never substitute another student's roll number/name: if we
+      // cannot tell whose results these are, show an honest empty
+      // state instead of someone else's report card.
       if (targetRoll.isEmpty) {
-        targetRoll = 'FK-2026-001';
-        targetName = 'Muhammad Ali';
+        if (mounted) {
+          setState(() {
+            _results = [];
+            _displayName = '';
+            _displayRoll = '';
+            _identityUnresolved = true;
+            _isLoading = false;
+          });
+        }
+        return;
       }
 
       _displayName = targetName;
@@ -418,15 +433,24 @@ class _AcademicResultsPageState extends State<AcademicResultsPage> {
             const Icon(Icons.assignment_turned_in_rounded,
                 size: 64, color: AppColors.accent),
             const SizedBox(height: 16),
-            const Text(
-              'No Results Available / کوئی نتیجہ دستیاب نہیں',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              _identityUnresolved
+                  ? 'No Student Linked / کوئی طالب علم منسلک نہیں'
+                  : 'No Results Available / کوئی نتیجہ دستیاب نہیں',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Examination results for this student have not been published yet.',
+            Text(
+              _identityUnresolved
+                  ? 'Your account is not linked to a student record, so no '
+                      'results can be shown. Please contact the madrasa '
+                      'office. / آپ کا اکاؤنٹ کسی طالب علم کے ریکارڈ سے '
+                      'منسلک نہیں، اس لیے نتائج نہیں دکھائے جا سکتے۔ '
+                      'براہ کرم دفتر سے رابطہ کریں۔'
+                  : 'Examination results for this student have not been published yet.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
+              style: const TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(

@@ -18,14 +18,16 @@ class TeacherRosterPage extends StatefulWidget {
 }
 
 class _TeacherRosterPageState extends State<TeacherRosterPage> {
-  final TeacherRemoteDataSource _teacherDataSource = TeacherRemoteDataSourceImpl();
-  final StudentRemoteDataSource _studentDataSource = StudentRemoteDataSourceImpl();
+  final TeacherRemoteDataSource _teacherDataSource =
+      TeacherRemoteDataSourceImpl();
+  final StudentRemoteDataSource _studentDataSource =
+      StudentRemoteDataSourceImpl();
   final HifzRemoteDataSource _hifzDataSource = HifzRemoteDataSourceImpl();
 
   bool _isLoading = true;
   TeacherModel? _teacher;
   List<StudentModel> _assignedStudents = [];
-  Map<String, int> _studentParas = {};
+  Map<String, int?> _studentParas = {};
   String? _errorMessage;
 
   @override
@@ -58,17 +60,20 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
           if (teacher.department.contains('Hifz')) {
             return s.isHifzStudent || s.gradeOrDepartment.contains('Hifz');
           } else {
-            return !s.isHifzStudent || s.gradeOrDepartment.contains(teacher.department);
+            return !s.isHifzStudent ||
+                s.gradeOrDepartment.contains(teacher.department);
           }
         }).toList();
 
-        final activeStudents = scopedStudents.isNotEmpty ? scopedStudents : allStudents;
+        final activeStudents = scopedStudents;
 
         // 3. Fetch Para progress for each assigned student
-        final Map<String, int> parasMap = {};
+        final Map<String, int?> parasMap = {};
         for (final student in activeStudents) {
-          final hifzRecords = await _hifzDataSource.getHifzRecordsForStudent(student.rollNumber);
-          parasMap[student.rollNumber] = hifzRecords.isNotEmpty ? hifzRecords.first.currentPara : 1;
+          final hifzRecords = await _hifzDataSource
+              .getHifzRecordsForStudent(student.rollNumber);
+          parasMap[student.rollNumber] =
+              hifzRecords.isNotEmpty ? hifzRecords.first.currentPara : null;
         }
 
         if (mounted) {
@@ -123,7 +128,8 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
     );
   }
 
-  Widget _buildDynamicRosterView(BuildContext context, Color primaryColor, ThemeData theme) {
+  Widget _buildDynamicRosterView(
+      BuildContext context, Color primaryColor, ThemeData theme) {
     final teacher = _teacher!;
 
     return SingleChildScrollView(
@@ -134,7 +140,8 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
           // Roster Summary Header Card
           Card(
             elevation: 1.5,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Row(
@@ -153,7 +160,8 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                         const SizedBox(height: 4),
                         Text(
                           'Total Assigned: ${_assignedStudents.length} Students (Supervisor: ${teacher.name})',
-                          style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: Colors.grey.shade600),
                         ),
                       ],
                     ),
@@ -163,9 +171,11 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
                     ),
-                    icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                    icon: const Icon(Icons.check_circle_outline_rounded,
+                        size: 18),
                     label: const Text('Mark All'),
-                    onPressed: () => context.pushNamed(RouteNames.markAttendance),
+                    onPressed: () =>
+                        context.pushNamed(RouteNames.markAttendance),
                   ),
                 ],
               ),
@@ -189,11 +199,12 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
             separatorBuilder: (context, index) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final student = _assignedStudents[index];
-              final currentPara = _studentParas[student.rollNumber] ?? 1;
+              final currentPara = _studentParas[student.rollNumber];
 
               return Card(
                 elevation: 1,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 child: Padding(
                   padding: const EdgeInsets.all(12.0),
                   child: Row(
@@ -202,7 +213,9 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                         radius: 22,
                         backgroundColor: primaryColor.withOpacity(0.12),
                         child: Text(
-                          student.fullName.isNotEmpty ? student.fullName[0].toUpperCase() : 'S',
+                          student.fullName.isNotEmpty
+                              ? student.fullName[0].toUpperCase()
+                              : 'S',
                           style: TextStyle(
                             color: primaryColor,
                             fontWeight: FontWeight.bold,
@@ -225,14 +238,17 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: Colors.grey.shade200,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     student.rollNumber,
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ],
@@ -240,7 +256,8 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                             const SizedBox(height: 4),
                             Text(
                               'Father: ${student.fatherName} • ${student.gradeOrDepartment}',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade600),
                             ),
                             const SizedBox(height: 4),
                             Row(
@@ -248,13 +265,19 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                                 Chip(
                                   visualDensity: VisualDensity.compact,
                                   padding: EdgeInsets.zero,
-                                  label: Text('Para $currentPara'),
-                                  backgroundColor: const Color(0xFFD4AF37).withOpacity(0.2),
-                                  labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                  label: Text(currentPara != null
+                                      ? 'Para $currentPara'
+                                      : 'No Hifz Record'),
+                                  backgroundColor:
+                                      const Color(0xFFD4AF37).withOpacity(0.2),
+                                  labelStyle: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: Colors.green.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(6),
@@ -274,9 +297,11 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.edit_note_rounded, color: Color(0xFFD4AF37)),
+                        icon: const Icon(Icons.edit_note_rounded,
+                            color: Color(0xFFD4AF37)),
                         tooltip: 'Record Sabaq',
-                        onPressed: () => context.pushNamed(RouteNames.hifzRecord),
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.hifzRecord),
                       ),
                     ],
                   ),
@@ -296,16 +321,23 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_off_rounded, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.person_off_rounded,
+                size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
               'Teacher Profile Not Linked',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               'Your staff login is active, but teacher profile linking is pending.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -327,16 +359,23 @@ class _TeacherRosterPageState extends State<TeacherRosterPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 64, color: Colors.red),
+            const Icon(Icons.error_outline_rounded,
+                size: 64, color: Colors.red),
             const SizedBox(height: 16),
             Text(
               'Failed to Load Roster Data',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               error,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey.shade600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),

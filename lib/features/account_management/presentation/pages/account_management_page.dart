@@ -164,8 +164,10 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
               'confirmation is pending: the user must confirm their email '
               'before signing in.$childrenNote'
           : 'Account created for ${_emailController.text.trim()} '
-              '(${_role.name}). Share the temporary password with the '
-              'user.$childrenNote';
+              '(${_role.name}). Share the temporary password privately '
+              '(in person or a private message — never in a group), and '
+              'ask the user to change it from Settings after their first '
+              'login.$childrenNote';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message), backgroundColor: Colors.green),
       );
@@ -263,6 +265,8 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                             _buildParentLinksBanner(context),
                             const SizedBox(height: 16),
                           ],
+                          _buildPasswordGuidance(context),
+                          const SizedBox(height: 16),
                           _buildCreateForm(context),
                           const SizedBox(height: 24),
                           Text(
@@ -345,6 +349,45 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
                     ),
         );
       },
+    );
+  }
+
+  /// Phase 5: honest guidance about temporary passwords. The app has
+  /// no way for an admin to reset another user's password yet, so the
+  /// temporary password must be handed over privately and changed by
+  /// the user after first login (Settings > Change My Password).
+  Widget _buildPasswordGuidance(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.blue.shade200),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline_rounded,
+              color: Colors.blue.shade700, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'عارضی پاس ورڈ صرف ذاتی طور پر بتائیں (گروپ میں ہرگز نہیں)۔ '
+              'صارف پہلے لاگ ان کے بعد Settings سے اپنا پاس ورڈ خود '
+              'بدل لے۔ ایڈمن ایپ کے اندر کسی دوسرے صارف کا پاس ورڈ '
+              'ری سیٹ نہیں کر سکتا؛ اگر صارف پاس ورڈ بھول جائے تو وہ '
+              'لاگ ان صفحے سے "Forgot password" استعمال کرے۔\n'
+              'Share the temporary password privately (never in a group). '
+              'The user should change it in Settings after first login. '
+              'Admins cannot reset another user\'s password from the app '
+              'yet — a user who forgets it should use "Forgot password" '
+              'on the login page.',
+              style: TextStyle(color: Colors.blue.shade900, fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

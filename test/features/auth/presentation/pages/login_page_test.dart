@@ -30,7 +30,8 @@ void main() {
     );
   }
 
-  testWidgets('LoginPage renders header, text fields, and sign in button', (WidgetTester tester) async {
+  testWidgets('LoginPage renders header, text fields, and sign in button',
+      (WidgetTester tester) async {
     await tester.pumpWidget(buildTestableWidget());
     await tester.pumpAndSettle();
 
@@ -40,7 +41,8 @@ void main() {
     expect(find.text('Sign In / لاگ ان'), findsOneWidget);
   });
 
-  testWidgets('LoginPage shows validation errors when fields are empty', (WidgetTester tester) async {
+  testWidgets('LoginPage shows validation errors when fields are empty',
+      (WidgetTester tester) async {
     await tester.pumpWidget(buildTestableWidget());
     await tester.pumpAndSettle();
 

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/entities/financial_transaction.dart';
 import 'package:faiz_ul_kitab/features/finance_management/domain/repositories/finance_repository.dart';
 import 'package:faiz_ul_kitab/features/finance_management/presentation/bloc/finance_event.dart';
@@ -45,7 +46,7 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
         transactions: transactions,
       ));
     } catch (e) {
-      emit(FinanceError('Failed to load finance data: ${e.toString()}'));
+      emit(FinanceError(friendlyErrorMessage(e, action: 'load finance data')));
     }
   }
 
@@ -56,7 +57,8 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       await repository.createFeeVoucher(event.voucher);
       add(LoadFinanceOverview());
     } catch (e) {
-      emit(FinanceError('Failed to create fee voucher: ${e.toString()}'));
+      emit(FinanceError(
+          friendlyErrorMessage(e, action: 'create the fee voucher')));
     }
   }
 
@@ -67,7 +69,8 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       await repository.submitFeePayment(event.voucherId, event.amountPaid);
       emit(const FeePaymentSuccess('Fee payment recorded successfully!'));
     } catch (e) {
-      emit(FinanceError('Failed to record fee payment: ${e.toString()}'));
+      emit(FinanceError(
+          friendlyErrorMessage(e, action: 'record the fee payment')));
     }
   }
 
@@ -78,7 +81,8 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       await repository.deleteFeeVoucher(event.voucherId);
       add(LoadFinanceOverview());
     } catch (e) {
-      emit(FinanceError('Failed to delete fee voucher: ${e.toString()}'));
+      emit(FinanceError(
+          friendlyErrorMessage(e, action: 'delete the fee voucher')));
     }
   }
 
@@ -88,7 +92,7 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       await repository.addExpenseTransaction(event.transaction);
       add(LoadFinanceOverview());
     } catch (e) {
-      emit(FinanceError('Failed to add expense: ${e.toString()}'));
+      emit(FinanceError(friendlyErrorMessage(e, action: 'add the entry')));
     }
   }
 
@@ -99,7 +103,7 @@ class FinanceBloc extends Bloc<FinanceEvent, FinanceState> {
       await repository.deleteTransaction(event.transactionId);
       add(LoadFinanceOverview());
     } catch (e) {
-      emit(FinanceError('Failed to delete entry: ${e.toString()}'));
+      emit(FinanceError(friendlyErrorMessage(e, action: 'delete the entry')));
     }
   }
 }

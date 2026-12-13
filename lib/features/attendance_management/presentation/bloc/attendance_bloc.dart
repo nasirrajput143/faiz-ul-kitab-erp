@@ -261,14 +261,18 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
       // 2. Department Filter
       if (dept != 'ALL' && dept.isNotEmpty) {
-        if (!record.departmentOrGrade.toLowerCase().contains(dept.toLowerCase())) {
+        if (!record.departmentOrGrade
+            .toLowerCase()
+            .contains(dept.toLowerCase())) {
           return false;
         }
       }
 
       // 3. Class / Grade Filter
       if (grade != 'ALL' && grade.isNotEmpty) {
-        if (!record.departmentOrGrade.toLowerCase().contains(grade.toLowerCase())) {
+        if (!record.departmentOrGrade
+            .toLowerCase()
+            .contains(grade.toLowerCase())) {
           return false;
         }
       }

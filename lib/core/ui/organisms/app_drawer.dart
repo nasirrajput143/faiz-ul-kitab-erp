@@ -19,7 +19,8 @@ class AppDrawer extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign Out / لاگ آؤٹ'),
-        content: const Text('Are you sure you want to sign out of Faiz-ul-Kitab ERP?'),
+        content: const Text(
+            'Are you sure you want to sign out of Faiz-ul-Kitab ERP?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -32,7 +33,8 @@ class AppDrawer extends StatelessWidget {
               Navigator.pop(context); // Close drawer
               context.read<AuthBloc>().add(SignOutEvent());
             },
-            child: const Text('Sign Out', style: TextStyle(color: Colors.white)),
+            child:
+                const Text('Sign Out', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -58,22 +60,30 @@ class AppDrawer extends StatelessWidget {
                   children: [
                     Text(
                       AppConfig.appName,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                          ),
+                      style:
+                          Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                color: Colors.white,
+                              ),
                     ),
                     BlocBuilder<AppBloc, AppState>(
                       builder: (context, appState) {
                         final isDark = appState.themeMode == ThemeMode.dark;
                         return IconButton(
                           icon: Icon(
-                            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                            isDark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
                             color: Colors.white,
                           ),
-                          tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                          tooltip: isDark
+                              ? 'Switch to Light Theme'
+                              : 'Switch to Dark Theme',
                           onPressed: () {
-                            final nextMode = isDark ? ThemeMode.light : ThemeMode.dark;
-                            context.read<AppBloc>().add(AppThemeModeChanged(nextMode));
+                            final nextMode =
+                                isDark ? ThemeMode.light : ThemeMode.dark;
+                            context
+                                .read<AppBloc>()
+                                .add(AppThemeModeChanged(nextMode));
                           },
                         );
                       },
@@ -95,12 +105,14 @@ class AppDrawer extends StatelessWidget {
             title: const Text('Home'),
             onTap: () {
               Navigator.pop(context);
-              context.goNamed(RouteNames.home);
+              context.goNamed(RouteNames.dashboard);
             },
           ),
           BlocBuilder<AuthBloc, AuthState>(
             builder: (context, authState) {
-              final role = authState is AuthenticatedState ? authState.user.role : UserRole.admin;
+              final role = authState is AuthenticatedState
+                  ? authState.user.role
+                  : UserRole.admin;
 
               if (role == UserRole.teacher) {
                 return Column(
@@ -302,14 +314,6 @@ class AppDrawer extends StatelessWidget {
                       context.pushNamed(RouteNames.reportsOverview);
                     },
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.verified_rounded),
-                    title: const Text('System Release Status'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.pushNamed(RouteNames.releaseStatus);
-                    },
-                  ),
                 ],
               );
             },
@@ -327,8 +331,12 @@ class AppDrawer extends StatelessWidget {
             builder: (context, appState) {
               final isDark = appState.themeMode == ThemeMode.dark;
               return ListTile(
-                leading: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-                title: Text(isDark ? 'Light Theme / لائٹ تھیم' : 'Dark Theme / ڈارک تھیم'),
+                leading: Icon(isDark
+                    ? Icons.light_mode_rounded
+                    : Icons.dark_mode_rounded),
+                title: Text(isDark
+                    ? 'Light Theme / لائٹ تھیم'
+                    : 'Dark Theme / ڈارک تھیم'),
                 onTap: () {
                   final nextMode = isDark ? ThemeMode.light : ThemeMode.dark;
                   context.read<AppBloc>().add(AppThemeModeChanged(nextMode));
@@ -338,7 +346,8 @@ class AppDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.logout_rounded, color: Colors.red),
-            title: const Text('Logout / لاگ آؤٹ', style: TextStyle(color: Colors.red)),
+            title: const Text('Logout / لاگ آؤٹ',
+                style: TextStyle(color: Colors.red)),
             onTap: () => _showLogoutDialog(context),
           ),
         ],

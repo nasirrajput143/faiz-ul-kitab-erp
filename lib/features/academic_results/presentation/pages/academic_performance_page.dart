@@ -37,7 +37,8 @@ class AcademicPerformancePage extends StatefulWidget {
   });
 
   @override
-  State<AcademicPerformancePage> createState() => _AcademicPerformancePageState();
+  State<AcademicPerformancePage> createState() =>
+      _AcademicPerformancePageState();
 }
 
 class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
@@ -73,18 +74,23 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
     try {
       StudentModel? student = widget.initialStudent;
 
-      if (student == null && widget.studentId != null && widget.studentId!.isNotEmpty) {
+      if (student == null &&
+          widget.studentId != null &&
+          widget.studentId!.isNotEmpty) {
         student = await _studentDataSource.getStudentById(widget.studentId!);
       } else if (student == null &&
           widget.studentRollNumberOverride != null &&
           widget.studentRollNumberOverride!.isNotEmpty) {
-        student = await _studentDataSource.getStudentById(widget.studentRollNumberOverride!);
+        student = await _studentDataSource
+            .getStudentById(widget.studentRollNumberOverride!);
       } else if (student == null) {
         try {
           final authState = context.read<AuthBloc>().state;
           if (authState is AuthenticatedState) {
-            student = await _studentDataSource.getStudentByUserId(authState.user.id);
-            student ??= await _studentDataSource.getStudentByEmail(authState.user.email);
+            student =
+                await _studentDataSource.getStudentByUserId(authState.user.id);
+            student ??= await _studentDataSource
+                .getStudentByEmail(authState.user.email);
           }
         } catch (_) {}
       }
@@ -93,7 +99,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
         if (widget.studentRollNumberOverride != null &&
             widget.studentRollNumberOverride!.isNotEmpty) {
           final roll = widget.studentRollNumberOverride!;
-          final resultsList = await _resultsDataSource.getResultsForStudent(roll);
+          final resultsList =
+              await _resultsDataSource.getResultsForStudent(roll);
           if (mounted) {
             setState(() {
               _displayName = widget.studentNameOverride ?? 'Roll # $roll';
@@ -123,16 +130,21 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
       _displayName = '${student.fullName} (${student.rollNumber})';
       _department = student.gradeOrDepartment;
 
-      final resultsList = await _resultsDataSource.getResultsForStudent(student.rollNumber);
+      final resultsList =
+          await _resultsDataSource.getResultsForStudent(student.rollNumber);
 
       // Attendance strictly for this student
       String resolvedAttendance = 'No Records';
-      final attendanceList = await _attendanceDataSource.getDailyRoster(DateTime.now());
+      final attendanceList =
+          await _attendanceDataSource.getDailyRoster(DateTime.now());
       final studentAttendance = attendanceList
-          .where((a) => a.personId == student!.id || a.rollOrEmployeeNumber == student.rollNumber)
+          .where((a) =>
+              a.personId == student!.id ||
+              a.rollOrEmployeeNumber == student.rollNumber)
           .toList();
       if (studentAttendance.isNotEmpty) {
-        final presentCount = studentAttendance.where((a) => a.status.name == 'present').length;
+        final presentCount =
+            studentAttendance.where((a) => a.status.name == 'present').length;
         final pct = (presentCount / studentAttendance.length) * 100;
         resolvedAttendance = '${pct.toStringAsFixed(1)}%';
       }
@@ -141,7 +153,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
       String resolvedHifz = 'No Records';
       final hifzList = await _hifzDataSource.getHifzRecords();
       final studentHifz = hifzList
-          .where((h) => h.studentId == student!.id || h.rollNumber == student.rollNumber)
+          .where((h) =>
+              h.studentId == student!.id || h.rollNumber == student.rollNumber)
           .toList();
       if (studentHifz.isNotEmpty) {
         resolvedHifz =
@@ -225,7 +238,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? AppErrorWidget(message: _errorMessage!, onRetry: _loadPerformance)
+              ? AppErrorWidget(
+                  message: _errorMessage!, onRetry: _loadPerformance)
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
@@ -277,8 +291,18 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
                                 Icons.grade_rounded,
                                 Colors.purple,
                               ),
-                              _buildMetricCard('Attendance', _attendanceRate, 'Student Rate', Icons.fact_check_rounded, Colors.teal),
-                              _buildMetricCard('Hifz / Daur', _hifzStatus, _department, Icons.menu_book_rounded, Colors.amber.shade900),
+                              _buildMetricCard(
+                                  'Attendance',
+                                  _attendanceRate,
+                                  'Student Rate',
+                                  Icons.fact_check_rounded,
+                                  Colors.teal),
+                              _buildMetricCard(
+                                  'Hifz / Daur',
+                                  _hifzStatus,
+                                  _department,
+                                  Icons.menu_book_rounded,
+                                  Colors.amber.shade900),
                             ],
                           );
                         },
@@ -298,7 +322,9 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
                         const Card(
                           child: Padding(
                             padding: EdgeInsets.all(24.0),
-                            child: Center(child: Text('No examination records available.')),
+                            child: Center(
+                                child:
+                                    Text('No examination records available.')),
                           ),
                         )
                       else
@@ -306,12 +332,14 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: _results.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final item = _results[index];
                             final pct = item.percentage;
                             return Card(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
                               elevation: 1,
                               child: Padding(
                                 padding: const EdgeInsets.all(14.0),
@@ -319,44 +347,64 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           item.subject,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15),
                                         ),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: AppColors.primary.withOpacity(0.12),
-                                            borderRadius: BorderRadius.circular(6),
+                                            color: AppColors.primary
+                                                .withOpacity(0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                           ),
                                           child: Text(
                                             'Grade ${item.grade}',
-                                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+                                            style: const TextStyle(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12),
                                           ),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 6),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Obtained: ${item.obtainedMarks.toStringAsFixed(0)} / ${item.totalMarks.toStringAsFixed(0)}',
-                                          style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                                          style: TextStyle(
+                                              color: Colors.grey.shade700,
+                                              fontSize: 13),
                                         ),
                                         Text(
                                           '${pct.toStringAsFixed(1)}%',
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 8),
                                     LinearProgressIndicator(
-                                      value: item.totalMarks > 0 ? item.obtainedMarks / item.totalMarks : 0,
+                                      value: item.totalMarks > 0
+                                          ? item.obtainedMarks / item.totalMarks
+                                          : 0,
                                       backgroundColor: Colors.grey.shade200,
-                                      color: pct >= 80 ? Colors.green : (pct >= 60 ? Colors.orange : Colors.red),
+                                      color: pct >= 80
+                                          ? Colors.green
+                                          : (pct >= 60
+                                              ? Colors.orange
+                                              : Colors.red),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                   ],
@@ -371,7 +419,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
     );
   }
 
-  Widget _buildMetricCard(String title, String value, String subtitle, IconData icon, Color color) {
+  Widget _buildMetricCard(
+      String title, String value, String subtitle, IconData icon, Color color) {
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 1.5,
@@ -385,7 +434,8 @@ class _AcademicPerformancePageState extends State<AcademicPerformancePage> {
             const SizedBox(height: 6),
             Text(
               value,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: color),
+              style: TextStyle(
+                  fontWeight: FontWeight.bold, fontSize: 15, color: color),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

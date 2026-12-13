@@ -33,7 +33,9 @@ class FakeAdminAuthBloc extends AuthBloc {
 
 void main() {
   group('Student New Admission Navigation and Form Isolation Tests', () {
-    testWidgets('StudentAdmissionPage renders completely blank form in Create mode', (tester) async {
+    testWidgets(
+        'StudentAdmissionPage renders completely blank form in Create mode',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: StudentAdmissionPage(),
@@ -52,7 +54,10 @@ void main() {
 
       // Verify text fields exist and are empty
       final textFields = find.byType(TextFormField);
-      expect(textFields, findsNWidgets(5)); // roll number, full name, father name, department, phone
+      expect(
+          textFields,
+          findsNWidgets(
+              5)); // roll number, full name, father name, department, phone
 
       for (int i = 0; i < 5; i++) {
         final formField = tester.widget<TextFormField>(textFields.at(i));
@@ -63,7 +68,9 @@ void main() {
       expect(find.text('Submit Admission'), findsOneWidget);
     });
 
-    testWidgets('AppRouter routes /students/new to StudentAdmissionPage and not StudentProfilePage', (tester) async {
+    testWidgets(
+        'AppRouter routes /students/new to StudentAdmissionPage and not StudentProfilePage',
+        (tester) async {
       final fakeAuthBloc = FakeAdminAuthBloc();
       final router = AppRouter.createRouter(
         fakeAuthBloc,
@@ -89,7 +96,9 @@ void main() {
       fakeAuthBloc.close();
     });
 
-    testWidgets('AppRouter routes /students/:id to StudentProfilePage for existing student', (tester) async {
+    testWidgets(
+        'AppRouter routes /students/:id to StudentProfilePage for existing student',
+        (tester) async {
       final fakeAuthBloc = FakeAdminAuthBloc();
       final router = AppRouter.createRouter(
         fakeAuthBloc,

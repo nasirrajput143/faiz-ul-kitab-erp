@@ -40,7 +40,8 @@ void main() {
     expect(studentBloc.state, equals(StudentInitial()));
   });
 
-  test('should emit [StudentLoading, StudentLoaded] when LoadStudents is added', () async {
+  test('should emit [StudentLoading, StudentLoaded] when LoadStudents is added',
+      () async {
     final expectedStates = [
       StudentLoading(),
       isA<StudentLoaded>().having(
@@ -55,7 +56,8 @@ void main() {
     studentBloc.add(LoadStudents());
   });
 
-  test('should submit student admission and emit StudentAdmissionSuccess', () async {
+  test('should submit student admission and emit StudentAdmissionSuccess',
+      () async {
     final newStudent = Student(
       id: 'st_999',
       rollNumber: 'FK-999',

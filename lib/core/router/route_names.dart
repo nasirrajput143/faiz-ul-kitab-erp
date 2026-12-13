@@ -1,8 +1,6 @@
 class RouteNames {
   static const String login = 'login';
   static const String loginPath = '/login';
-  static const String home = 'home';
-  static const String homePath = '/';
   static const String dashboard = 'dashboard';
   static const String dashboardPath = '/dashboard';
 
@@ -114,8 +112,4 @@ class RouteNames {
 
   static const String noticeManage = 'noticeManage';
   static const String noticeManagePath = '/notices/manage';
-
-  // System Release & Health Routes
-  static const String releaseStatus = 'releaseStatus';
-  static const String releaseStatusPath = '/release';
 }
