@@ -64,6 +64,21 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    # Amiri (SIL OFL 1.1, see assets/fonts/Amiri-OFL.txt) is embedded
+    # into fee receipt / report card PDFs for Urdu text; it is also
+    # registered as a font family below so the app UI can use it.
+    - assets/fonts/Amiri-Regular.ttf
+    - assets/fonts/Amiri-Bold.ttf
+    - assets/icon/app_icon_512.png
+
+  fonts:
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

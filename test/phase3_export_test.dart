@@ -70,6 +70,9 @@ void _expectPdf(List<int> bytes) {
 }
 
 void main() {
+  // Needed so rootBundle can load the bundled Amiri font assets.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('fee receipt PDF', () {
     test('builds a non-empty PDF with %PDF header', () async {
       final bytes = await buildFeeReceiptPdf(_voucher(), _institution());
@@ -126,13 +129,19 @@ void main() {
   });
 
   group('sanitizePdfText', () {
-    test('keeps Latin, strips Urdu, uses fallback when empty', () {
-      expect(sanitizePdfText('Faiz-ul-Kitab مدرسہ'), 'Faiz-ul-Kitab');
-      expect(sanitizePdfText('مدرسہ', fallback: 'Faiz-ul-Kitab'),
+    test('keeps Latin and Urdu, strips unsupported, fallback when empty', () {
+      // Urdu now passes through (Amiri font is embedded in the PDFs).
+      expect(sanitizePdfText('Faiz-ul-Kitab مدرسہ'), 'Faiz-ul-Kitab مدرسہ');
+      expect(sanitizePdfText('مدرسہ', fallback: 'Faiz-ul-Kitab'), 'مدرسہ');
+      // Latin-only path (PDF metadata / missing font) still strips Urdu.
+      expect(
+          sanitizePdfText('مدرسہ',
+              fallback: 'Faiz-ul-Kitab', allowArabic: false),
           'Faiz-ul-Kitab');
-      expect(sanitizePdfText('مدرسہ'), '-');
+      expect(sanitizePdfText('مدرسہ', allowArabic: false), '-');
       expect(sanitizePdfText(null), '-');
       expect(sanitizePdfText('  A  •  B  '), 'A - B');
+      expect(sanitizePdfText('Ali 🎓'), 'Ali');
     });
 
     test('short receipt number and money formatting', () {
@@ -170,8 +179,7 @@ void main() {
       expect(escapeCsvField('a\rb'), '"a\rb"');
     });
 
-    test('fee vouchers CSV carries balance; duesOnly filters paid rows',
-        () {
+    test('fee vouchers CSV carries balance; duesOnly filters paid rows', () {
       final vouchers = [
         _voucher(),
         _voucher(

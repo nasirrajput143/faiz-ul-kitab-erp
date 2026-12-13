@@ -14,7 +14,7 @@ subprojects {
     if (project.name != "app") {
         afterEvaluate {
             if (it.hasProperty('android')) {
-                android.compileSdkVersion 35
+                android.compileSdkVersion 36
             }
         }
     }
@@ -23,9 +23,9 @@ subprojects {
     ext {
         if (!hasProperty('flutter')) {
             flutter = [
-                compileSdkVersion: 35,
-                minSdkVersion: 21,
-                targetSdkVersion: 34,
+                compileSdkVersion: 36,
+                minSdkVersion: 24,
+                targetSdkVersion: 36,
                 ndkVersion: '25.1.8937393'
             ]
         }

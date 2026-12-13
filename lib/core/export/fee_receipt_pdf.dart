@@ -10,17 +10,19 @@ import 'package:faiz_ul_kitab/features/settings_management/domain/entities/insti
 /// Builds an A4 fee receipt PDF for [voucher] with the [institution]
 /// letterhead. Returns the raw PDF bytes for printing/sharing.
 ///
-/// All text goes through [sanitizePdfText]: the built-in Helvetica font
-/// cannot render Urdu/Arabic script, so such characters are stripped
-/// (with a Latin fallback) rather than crashing. See pdf_common.dart.
+/// Urdu/Arabic-script names are drawn in the bundled Amiri font, shaped
+/// by the reshaper in arabic_text.dart; Latin text uses Helvetica. See
+/// pdf_common.dart.
 Future<Uint8List> buildFeeReceiptPdf(
   FeeVoucher voucher,
   InstitutionSettings institution,
 ) async {
+  final fonts = await loadPdfFonts();
   final doc = pw.Document(
     title: 'Fee Receipt ${shortReceiptNumber(voucher.id)}',
-    author:
-        sanitizePdfText(institution.institutionName, fallback: 'Faiz-ul-Kitab'),
+    // PDF metadata stays Latin-only.
+    author: sanitizePdfText(institution.institutionName,
+        fallback: 'Faiz-ul-Kitab', allowArabic: false),
   );
 
   final balance = voucher.remainingAmount;
@@ -38,7 +40,7 @@ Future<Uint8List> buildFeeReceiptPdf(
       build: (context) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          institutionHeader(institution),
+          institutionHeader(institution, fonts),
           pw.SizedBox(height: 14),
           pw.Center(
             child: pw.Text(
@@ -52,29 +54,31 @@ Future<Uint8List> buildFeeReceiptPdf(
             ),
           ),
           pw.SizedBox(height: 14),
-          pdfLabelRow('Receipt No.', shortReceiptNumber(voucher.id),
+          pdfLabelRow('Receipt No.', shortReceiptNumber(voucher.id), fonts,
               boldValue: true),
-          pdfLabelRow('Student Name',
-              sanitizePdfText(voucher.studentName, fallback: 'Student'),
-              boldValue: true),
-          pdfLabelRow('Roll Number', sanitizePdfText(voucher.rollNumber)),
-          pdfLabelRow('Fee Month', sanitizePdfText(voucher.month)),
-          pdfLabelRow('Status', statusLabel, boldValue: true),
+          pdfLabelRow('Student Name', voucher.studentName, fonts,
+              boldValue: true, fallback: 'Student'),
+          pdfLabelRow('Roll Number', voucher.rollNumber, fonts),
+          pdfLabelRow('Fee Month', voucher.month, fonts),
+          pdfLabelRow('Status', statusLabel, fonts, boldValue: true),
           pw.SizedBox(height: 10),
           pw.Divider(color: PdfColors.grey400),
-          pdfLabelRow('Total Amount', formatPdfMoney(voucher.totalAmount)),
-          pdfLabelRow('Paid Amount', formatPdfMoney(voucher.paidAmount)),
-          pdfLabelRow('Balance Due', formatPdfMoney(balance), boldValue: true),
+          pdfLabelRow(
+              'Total Amount', formatPdfMoney(voucher.totalAmount), fonts),
+          pdfLabelRow('Paid Amount', formatPdfMoney(voucher.paidAmount), fonts),
+          pdfLabelRow('Balance Due', formatPdfMoney(balance), fonts,
+              boldValue: true),
           pw.Divider(color: PdfColors.grey400),
           pw.SizedBox(height: 6),
-          pdfLabelRow('Due Date', formatPdfDate(voucher.dueDate)),
-          pdfLabelRow('Payment Date', formatPdfDate(voucher.paymentDate)),
+          pdfLabelRow('Due Date', formatPdfDate(voucher.dueDate), fonts),
+          pdfLabelRow(
+              'Payment Date', formatPdfDate(voucher.paymentDate), fonts),
           pw.SizedBox(height: 36),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pdfSignatureLine('Received By / Accountant'),
-              pdfSignatureLine('Authorized Signature'),
+              pdfSignatureLine('Received By / Accountant', fonts),
+              pdfSignatureLine('Authorized Signature', fonts),
             ],
           ),
           pw.Spacer(),

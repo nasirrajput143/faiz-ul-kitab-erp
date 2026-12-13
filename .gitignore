@@ -54,3 +54,8 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Signing keys anywhere
+*.keystore
+*.jks
+key.properties

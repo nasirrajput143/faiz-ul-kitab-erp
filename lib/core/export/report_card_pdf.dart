@@ -46,18 +46,21 @@ String reportCardGrade(double percentage) {
 /// overall percentage/grade, and Class Teacher / Principal signature
 /// lines. Returns the raw PDF bytes for printing/sharing.
 ///
-/// All text goes through [sanitizePdfText]: the built-in Helvetica font
-/// cannot render Urdu/Arabic script, so such characters are stripped
-/// (with a Latin fallback) rather than crashing. See pdf_common.dart.
+/// Urdu/Arabic-script names, subjects and remarks are drawn in the
+/// bundled Amiri font, shaped by the reshaper in arabic_text.dart;
+/// Latin text uses Helvetica. See pdf_common.dart.
 Future<Uint8List> buildReportCardPdf(
   ReportCardStudent student,
   List<ExamResultModel> results,
   InstitutionSettings institution,
 ) async {
+  final fonts = await loadPdfFonts();
   final doc = pw.Document(
-    title: 'Report Card ${sanitizePdfText(student.rollNumber)}',
-    author:
-        sanitizePdfText(institution.institutionName, fallback: 'Faiz-ul-Kitab'),
+    title:
+        'Report Card ${sanitizePdfText(student.rollNumber, allowArabic: false)}',
+    // PDF metadata stays Latin-only.
+    author: sanitizePdfText(institution.institutionName,
+        fallback: 'Faiz-ul-Kitab', allowArabic: false),
   );
 
   final examTitles = results.map((r) => r.examTitle).toSet().toList()..sort();
@@ -79,15 +82,17 @@ Future<Uint8List> buildReportCardPdf(
       {bool header = false,
       bool bold = false,
       pw.TextAlign align = pw.TextAlign.left}) {
+    final displayText = pdfDisplayText(fonts, text);
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       child: pw.Text(
-        sanitizePdfText(text),
+        displayText,
         textAlign: align,
-        style: pw.TextStyle(
+        style: pdfTextStyle(
+          fonts,
+          displayText,
           fontSize: 10.5,
-          fontWeight:
-              (header || bold) ? pw.FontWeight.bold : pw.FontWeight.normal,
+          bold: header || bold,
           color: header ? PdfColors.white : PdfColors.black,
         ),
       ),
@@ -99,7 +104,7 @@ Future<Uint8List> buildReportCardPdf(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
       build: (context) => [
-        institutionHeader(institution),
+        institutionHeader(institution, fonts),
         pw.SizedBox(height: 14),
         pw.Center(
           child: pw.Text(
@@ -113,18 +118,15 @@ Future<Uint8List> buildReportCardPdf(
           ),
         ),
         pw.SizedBox(height: 14),
-        pdfLabelRow(
-            'Student Name', sanitizePdfText(student.name, fallback: 'Student'),
-            boldValue: true),
-        pdfLabelRow('Roll Number', sanitizePdfText(student.rollNumber)),
+        pdfLabelRow('Student Name', student.name, fonts,
+            boldValue: true, fallback: 'Student'),
+        pdfLabelRow('Roll Number', student.rollNumber, fonts),
         if (department.isNotEmpty)
-          pdfLabelRow('Department / Class', sanitizePdfText(department)),
+          pdfLabelRow('Department / Class', department, fonts),
         if (examTitle.isNotEmpty)
-          pdfLabelRow('Examination', sanitizePdfText(examTitle),
-              boldValue: true),
+          pdfLabelRow('Examination', examTitle, fonts, boldValue: true),
         if (institution.academicYear.trim().isNotEmpty)
-          pdfLabelRow(
-              'Academic Year', sanitizePdfText(institution.academicYear)),
+          pdfLabelRow('Academic Year', institution.academicYear, fonts),
         pw.SizedBox(height: 14),
         if (results.isEmpty)
           pw.Center(
@@ -183,9 +185,11 @@ Future<Uint8List> buildReportCardPdf(
             ],
           ),
         pw.SizedBox(height: 14),
-        pdfLabelRow('Overall Percentage', '${overall.toStringAsFixed(1)}%',
+        pdfLabelRow(
+            'Overall Percentage', '${overall.toStringAsFixed(1)}%', fonts,
             boldValue: true),
-        pdfLabelRow('Overall Grade', reportCardGrade(overall), boldValue: true),
+        pdfLabelRow('Overall Grade', reportCardGrade(overall), fonts,
+            boldValue: true),
         if (remarks.isNotEmpty) ...[
           pw.SizedBox(height: 8),
           pw.Text('Teacher Remarks',
@@ -196,16 +200,19 @@ Future<Uint8List> buildReportCardPdf(
           for (final remark in remarks)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 2),
-              child: pw.Text(sanitizePdfText(remark),
-                  style: const pw.TextStyle(fontSize: 10.5)),
+              child: pw.Text(
+                pdfDisplayText(fonts, remark),
+                style: pdfTextStyle(fonts, pdfDisplayText(fonts, remark),
+                    fontSize: 10.5),
+              ),
             ),
         ],
         pw.SizedBox(height: 40),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pdfSignatureLine('Class Teacher'),
-            pdfSignatureLine('Principal'),
+            pdfSignatureLine('Class Teacher', fonts),
+            pdfSignatureLine('Principal', fonts),
           ],
         ),
       ],

@@ -13,7 +13,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.faizulkitab.erp"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -42,6 +42,11 @@ android {
                 storePassword keystoreProperties['storePassword']
             }
         }
+    }
+
+    lint {
+        // AGP 9 lint crashes on JDK 17 (List.removeLast); release lint not needed for sideload APK
+        checkReleaseBuilds false
     }
 
     buildTypes {
