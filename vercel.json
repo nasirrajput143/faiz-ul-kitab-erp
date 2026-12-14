@@ -1,0 +1,1 @@
+{"buildCommand":"bash vercel-build.sh","framework":null,"outputDirectory":"build/web","rewrites":[{"destination":"/index.html","source":"/(.*)"}]}
