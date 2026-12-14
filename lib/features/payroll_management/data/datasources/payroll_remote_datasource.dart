@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -484,6 +485,14 @@ class PayrollRemoteDataSource {
           'total_amount': roundMoney(total),
           'finalized_at': DateTime.now().toIso8601String(),
         }).eq('id', run.id);
+        // Phase 7c audit (fire-and-forget, silent pre-SQL).
+        AuditLogger.log(
+          AuditActions.payrollFinalized,
+          'payroll_run',
+          entityId: run.id,
+          summary: 'Finalized payroll for ${run.month}: '
+              '${payslips.length} payslip(s), total Rs ${roundMoney(total)}',
+        );
       });
 
   /// Marks one payslip paid; when every payslip in the run is paid
@@ -511,6 +520,14 @@ class PayrollRemoteDataSource {
               .from('payroll_runs')
               .update({'status': 'paid'}).eq('id', payslip.runId);
         }
+        // Phase 7c audit (fire-and-forget, silent pre-SQL).
+        AuditLogger.log(
+          AuditActions.payrollPaid,
+          'payslip',
+          entityId: payslip.id,
+          summary: 'Marked payslip paid for ${payslip.teacherName} '
+              '(Rs ${payslip.netAmount})',
+        );
       });
 
   Future<void> markRunPaid(PayrollRun run) => _guard(() async {
@@ -525,6 +542,14 @@ class PayrollRemoteDataSource {
         await _client
             .from('payroll_runs')
             .update({'status': 'paid'}).eq('id', run.id);
+        // Phase 7c audit (fire-and-forget, silent pre-SQL).
+        AuditLogger.log(
+          AuditActions.payrollPaid,
+          'payroll_run',
+          entityId: run.id,
+          summary: 'Marked whole payroll run paid for ${run.month} '
+              '(Rs ${run.totalAmount})',
+        );
       });
 
   /// Absent-day counts per teacher id for a display month

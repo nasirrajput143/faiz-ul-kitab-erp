@@ -14,7 +14,7 @@ publish_to: 'none'
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.5.4
@@ -45,6 +45,19 @@ dependencies:
   url_launcher: ^6.3.1
   # Student/teacher profile photos (Phase 6a), shrunk before upload.
   image_picker: ^1.2.4
+  # Phase 7: language/theme persistence + offline read cache.
+  shared_preferences: ^2.5.6
+  # Phase 7: CSV import file selection.
+  file_picker: ^13.6.3
+  # Phase 7F: push notifications, gated OFF unless built with
+  # --dart-define=PUSH_ENABLED=true + Firebase project (docs/PUSH_SETUP.md).
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  # Phase 7G: crash reporting, no-op unless built with
+  # --dart-define=SENTRY_DSN=... (no DSN in source control).
+  sentry_flutter: ^10.8.0
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

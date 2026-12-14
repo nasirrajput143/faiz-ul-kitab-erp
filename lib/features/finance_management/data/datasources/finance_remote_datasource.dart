@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -181,6 +182,15 @@ class FinanceRemoteDataSourceImpl implements FinanceRemoteDataSource {
       'reference_number': 'REC-${_shortSuffix()}',
     });
 
+    // Phase 7c audit (fire-and-forget, silent pre-SQL).
+    AuditLogger.log(
+      AuditActions.feeCollected,
+      'fee_voucher',
+      entityId: voucher.id,
+      summary: 'Collected Rs $amountPaid from ${voucher.studentName} '
+          '(Roll ${voucher.rollNumber}, ${voucher.month}) '
+          'via ${method.name}',
+    );
     return FeePaymentResult(
       historyRecorded: historyRecorded,
       voucherId: voucher.id,

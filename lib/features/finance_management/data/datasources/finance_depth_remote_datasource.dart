@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -345,6 +346,13 @@ class FinanceDepthRemoteDataSource {
           payload(planned, withPhase6bColumns: false),
       ]);
     }
+    // Phase 7c audit (fire-and-forget, silent pre-SQL).
+    AuditLogger.log(
+      AuditActions.vouchersBulkGenerated,
+      'fee_voucher',
+      summary: 'Generated ${plan.toCreate.length} fee voucher(s) '
+          'for ${month.trim()}',
+    );
     return plan.toCreate.length;
   }
 
@@ -606,6 +614,15 @@ class FinanceDepthRemoteDataSource {
           'reference_number':
               'REV-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
         });
+        // Phase 7c audit (fire-and-forget, silent pre-SQL).
+        AuditLogger.log(
+          AuditActions.feePaymentReversed,
+          'fee_payment',
+          entityId: payment.id,
+          summary: 'Reversed Rs ${payment.amount} fee payment for '
+              '${voucher.studentName} (Roll ${voucher.rollNumber}): '
+              '${reason.trim()}',
+        );
       });
 
   // -------------------------------------------------------------------------
@@ -689,10 +706,20 @@ class FinanceDepthRemoteDataSource {
             })
             .select()
             .single();
-        return Donation.fromJson(
+        final donation = Donation.fromJson(
           Map<String, dynamic>.from(inserted),
           fundName: fund.name,
         );
+        // Phase 7c audit (fire-and-forget, silent pre-SQL).
+        AuditLogger.log(
+          AuditActions.donationCreated,
+          'donation',
+          entityId: donation.id,
+          summary: 'Recorded Rs $amount donation to ${fund.name}'
+              '${donorName == null || donorName.trim().isEmpty ? '' : ' '
+                  'from ${donorName.trim()}'} via ${method.name}',
+        );
+        return donation;
       });
 
   // -------------------------------------------------------------------------

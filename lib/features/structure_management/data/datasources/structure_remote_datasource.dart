@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -512,6 +513,14 @@ class StructureRemoteDataSourceImpl implements StructureRemoteDataSource {
         }
       }
 
+      // Phase 7c audit (fire-and-forget, silent pre-SQL).
+      AuditLogger.log(
+        AuditActions.studentsPromoted,
+        'class',
+        entityId: targetClass.id,
+        summary: 'Promoted $moved student(s) to ${targetClass.name}'
+            '${failed.isEmpty ? '' : '; ${failed.length} failed'}',
+      );
       return PromotionResult(
         movedCount: moved,
         rollsKeptCount: kept,

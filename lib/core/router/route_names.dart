@@ -155,4 +155,23 @@ class RouteNames {
 
   static const String noticeManage = 'noticeManage';
   static const String noticeManagePath = '/notices/manage';
+
+  // Phase 7: calendar & leave (all roles except accountant for leave).
+  static const String calendar = 'calendar';
+  static const String calendarPath = '/calendar';
+
+  static const String leaveApplications = 'leaveApplications';
+  static const String leaveApplicationsPath = '/leave';
+
+  // Phase 7 data tools + audit, under /settings. Import: admin/principal.
+  // Backup: admin only. Audit log: admin/principal. Enforced in
+  // AppRouter._isPathAllowedForRole and again by RLS.
+  static const String dataImport = 'dataImport';
+  static const String dataImportPath = '/settings/import';
+
+  static const String backupExport = 'backupExport';
+  static const String backupExportPath = '/settings/backup';
+
+  static const String auditLog = 'auditLog';
+  static const String auditLogPath = '/settings/audit';
 }

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/config/app_config.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/account_management/domain/entities/account_management.dart';
@@ -277,6 +278,16 @@ class AccountRemoteDataSourceImpl implements AccountRemoteDataSource {
       }
     }
 
+    // Phase 7c audit (fire-and-forget, silent pre-SQL). Actor is the
+    // admin on the main client; the new account is the entity.
+    AuditLogger.log(
+      AuditActions.accountCreated,
+      'account',
+      entityId: user.id,
+      summary: 'Created ${role.name} account for $name ($normalizedEmail)'
+          '${childIds.isEmpty ? '' : ', linked to ${childIds.length} '
+              'child(ren)'}',
+    );
     return CreatedAccount(
       userId: user.id,
       confirmationPending: confirmationPending,

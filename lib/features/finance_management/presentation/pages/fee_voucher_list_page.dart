@@ -1,4 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:faiz_ul_kitab/core/i18n/i18n.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+import 'package:faiz_ul_kitab/core/cache/offline_banner.dart';
+import 'package:faiz_ul_kitab/core/cache/offline_cache.dart';
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+import 'package:faiz_ul_kitab/core/pagination/pagination.dart';
+import 'package:faiz_ul_kitab/core/pagination/pagination_widgets.dart';
+import 'package:faiz_ul_kitab/features/finance_management/data/models/fee_voucher_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
@@ -36,7 +46,7 @@ class FeeVoucherListPage extends StatelessWidget {
           localDataSource: FinanceLocalDataSourceImpl(),
           remoteDataSource: FinanceRemoteDataSourceImpl(),
         ),
-      )..add(LoadFinanceOverview()),
+      ),
       child: const FeeVoucherListView(),
     );
   }
@@ -51,6 +61,172 @@ class FeeVoucherListView extends StatefulWidget {
 
 class _FeeVoucherListViewState extends State<FeeVoucherListView> {
   String _searchQuery = '';
+
+  // Phase 7: server-side pagination + offline read cache. Vouchers are
+  // fetched page by page (.range); search is server-side across all
+  // vouchers. Create/delete still go through FinanceBloc, whose
+  // overview reload then triggers a first-page refresh here.
+  static const int _pageSize = kDefaultPageSize;
+  final OfflineCache _cache = OfflineCache();
+  List<FeeVoucher> _vouchers = const [];
+  PageRequest _request = const PageRequest(pageSize: _pageSize);
+  bool _hasMore = false;
+  int? _totalMatching;
+  bool _loading = true;
+  bool _loadingMore = false;
+  String? _error;
+  DateTime? _offlineSavedAt;
+  DateTime? _lastUpdatedAt;
+  Timer? _searchDebounce;
+  int _fetchSeq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
+  Future<PageResult<FeeVoucher>> _fetchPage(PageRequest request,
+      {required int alreadyLoaded}) async {
+    var query = resolveSupabaseClient(null).from('fee_vouchers').select();
+    final term = sanitizeSearchTerm(_searchQuery);
+    if (term.isNotEmpty) {
+      query = query.or(orIlikeCondition(
+        const ['student_name', 'roll_number', 'month', 'status'],
+        term,
+      ));
+    }
+    final response = await query
+        .order('due_date', ascending: false)
+        .order('student_name', ascending: true)
+        .range(request.from, request.to)
+        .count(CountOption.exact);
+    final vouchers = (response.data as List)
+        .map((item) =>
+            FeeVoucherModel.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+    return PageResult<FeeVoucher>(
+      items: vouchers,
+      request: request,
+      totalCount: response.count,
+      loadedCount: alreadyLoaded + vouchers.length,
+    );
+  }
+
+  Future<void> _loadFirstPage() async {
+    final seq = ++_fetchSeq;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      const request = PageRequest(pageSize: _pageSize);
+      final result = await _fetchPage(request, alreadyLoaded: 0);
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _vouchers = result.items;
+        _request = request;
+        _hasMore = result.hasMore;
+        _totalMatching = result.totalCount;
+        _loading = false;
+        _offlineSavedAt = null;
+        _lastUpdatedAt = DateTime.now();
+      });
+      if (_searchQuery.trim().isEmpty) {
+        unawaited(_cache.save(OfflineCacheKeys.feeVoucherListFirstPage, {
+          'vouchers': [
+            for (final v in result.items)
+              FeeVoucherModel(
+                id: v.id,
+                studentId: v.studentId,
+                studentName: v.studentName,
+                rollNumber: v.rollNumber,
+                month: v.month,
+                totalAmount: v.totalAmount,
+                paidAmount: v.paidAmount,
+                status: v.status,
+                dueDate: v.dueDate,
+                paymentDate: v.paymentDate,
+                discountAmount: v.discountAmount,
+                discountReason: v.discountReason,
+                lateFineAmount: v.lateFineAmount,
+                lateFineReason: v.lateFineReason,
+                classId: v.classId,
+              ).toJson(),
+          ],
+          'totalMatching': result.totalCount,
+        }));
+      }
+    } catch (e) {
+      if (!mounted || seq != _fetchSeq) return;
+      if (_searchQuery.trim().isEmpty) {
+        final entry =
+            await _cache.read(OfflineCacheKeys.feeVoucherListFirstPage);
+        final payload = entry?.payload;
+        if (entry != null && payload is Map && mounted && seq == _fetchSeq) {
+          final cached = (payload['vouchers'] as List? ?? const [])
+              .map((item) => FeeVoucherModel.fromJson(
+                  Map<String, dynamic>.from(item as Map)))
+              .toList();
+          setState(() {
+            _vouchers = cached;
+            _hasMore = false;
+            _totalMatching =
+                (payload['totalMatching'] as num?)?.toInt() ?? cached.length;
+            _loading = false;
+            _offlineSavedAt = entry.savedAt;
+            _lastUpdatedAt = entry.savedAt;
+          });
+          return;
+        }
+      }
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _loading = false;
+        if (_vouchers.isEmpty) {
+          _error = friendlyErrorMessage(e, action: 'load fee vouchers');
+        }
+      });
+      if (_vouchers.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friendlyErrorMessage(e, action: 'load fee vouchers')),
+          backgroundColor: Colors.red,
+        ));
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _offlineSavedAt != null) return;
+    final seq = _fetchSeq;
+    setState(() => _loadingMore = true);
+    try {
+      final next = _request.next();
+      final result = await _fetchPage(next, alreadyLoaded: _vouchers.length);
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _vouchers = [..._vouchers, ...result.items];
+        _request = next;
+        _hasMore = result.hasMore;
+        _totalMatching = result.totalCount ?? _totalMatching;
+        _loadingMore = false;
+        _lastUpdatedAt = DateTime.now();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(friendlyErrorMessage(e, action: 'load more vouchers')),
+        backgroundColor: Colors.red,
+      ));
+    }
+  }
 
   static const _monthNames = [
     'January',
@@ -251,7 +427,6 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
   /// Phase 6b: manual discount on one voucher (reason required).
   Future<void> _showDiscountDialog(
       BuildContext context, FeeVoucher voucher) async {
-    final bloc = context.read<FinanceBloc>();
     final formKey = GlobalKey<FormState>();
     final amountController =
         TextEditingController(text: amountText(voucher.discountAmount));
@@ -326,7 +501,7 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
       );
       if (!context.mounted) return;
       showSuccessSnackBar(context, 'Discount saved. / رعایت محفوظ ہو گئی۔');
-      bloc.add(LoadFinanceOverview());
+      _loadFirstPage();
     } catch (e) {
       if (context.mounted) {
         showErrorSnackBar(context, e, action: 'save discount');
@@ -334,8 +509,9 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
     }
   }
 
-  void _openPaymentHistory(BuildContext context, FeeVoucher voucher) {
-    Navigator.of(context).push(
+  Future<void> _openPaymentHistory(
+      BuildContext context, FeeVoucher voucher) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PaymentHistoryPage(
           voucherId: voucher.id,
@@ -343,6 +519,7 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
         ),
       ),
     );
+    if (mounted) _loadFirstPage();
   }
 
   @override
@@ -361,16 +538,13 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Fee Vouchers / فیس واؤچرز'),
+            title: Text(context.tr('fee_vouchers')),
             actions: [
               PopupMenuButton<String>(
                 icon: const Icon(Icons.file_download_rounded),
                 tooltip: 'Export CSV',
                 onSelected: (value) {
-                  final state = context.read<FinanceBloc>().state;
-                  final vouchers = state is FinanceOverviewLoaded
-                      ? state.vouchers
-                      : const <FeeVoucher>[];
+                  final vouchers = _vouchers;
                   final duesOnly = value == 'dues';
                   final exported = duesOnly
                       ? vouchers.where((v) => v.remainingAmount > 0).toList()
@@ -386,20 +560,20 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                 itemBuilder: (context) => const [
                   PopupMenuItem(
                     value: 'all',
-                    child: Text('Export all vouchers (CSV)'),
+                    child: Text('Export loaded vouchers (CSV) / '
+                        'دکھائے گئے واؤچرز'),
                   ),
                   PopupMenuItem(
                     value: 'dues',
-                    child: Text('Export dues only (CSV)'),
+                    child: Text('Export loaded dues only (CSV) / '
+                        'دکھائے گئے بقایا جات'),
                   ),
                 ],
               ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Refresh / تروتازہ کریں',
-                onPressed: () {
-                  context.read<FinanceBloc>().add(LoadFinanceOverview());
-                },
+                onPressed: _loadFirstPage,
               ),
             ],
           ),
@@ -410,33 +584,33 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                   label: const Text('New Voucher'),
                 )
               : null,
-          body: BlocBuilder<FinanceBloc, FinanceState>(
-            builder: (context, state) {
-              if (state is FinanceLoading) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              if (state is FinanceError) {
-                return AppErrorWidget(
-                  message: state.message,
-                  onRetry: () {
-                    context.read<FinanceBloc>().add(LoadFinanceOverview());
-                  },
-                );
-              }
-
+          body: BlocListener<FinanceBloc, FinanceState>(
+            // Create/delete run through the bloc; its overview reload
+            // (or an error) is our cue to refresh / report.
+            listener: (context, state) {
               if (state is FinanceOverviewLoaded) {
-                final query = _searchQuery.trim().toLowerCase();
-                final vouchers = query.isEmpty
-                    ? state.vouchers
-                    : state.vouchers.where((v) {
-                        return v.studentName.toLowerCase().contains(query) ||
-                            v.rollNumber.toLowerCase().contains(query) ||
-                            v.month.toLowerCase().contains(query) ||
-                            v.status.name.contains(query);
-                      }).toList();
-
-                if (state.vouchers.isEmpty) {
+                _loadFirstPage();
+              } else if (state is FinanceError) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(state.message),
+                  backgroundColor: Colors.red,
+                ));
+              }
+            },
+            child: Builder(
+              builder: (context) {
+                if (_loading && _vouchers.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (_error != null && _vouchers.isEmpty) {
+                  return AppErrorWidget(
+                    message: _error!,
+                    onRetry: _loadFirstPage,
+                  );
+                }
+                // Search already applied server-side.
+                final vouchers = _vouchers;
+                if (vouchers.isEmpty && _searchQuery.trim().isEmpty) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24.0),
@@ -466,6 +640,22 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
 
                 return Column(
                   children: [
+                    if (_offlineSavedAt != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: OfflineBanner(
+                          savedAt: _offlineSavedAt,
+                          onRetry: _loadFirstPage,
+                        ),
+                      )
+                    else if (_lastUpdatedAt != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: LastUpdatedLabel(savedAt: _lastUpdatedAt!),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                       child: TextField(
@@ -476,8 +666,28 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                           border: OutlineInputBorder(),
                           isDense: true,
                         ),
-                        onChanged: (value) =>
-                            setState(() => _searchQuery = value),
+                        onChanged: (value) {
+                          setState(() => _searchQuery = value);
+                          _searchDebounce?.cancel();
+                          _searchDebounce = Timer(
+                            const Duration(milliseconds: 400),
+                            _loadFirstPage,
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'تلاش تمام واؤچرز میں ہوتی ہے؛ فہرست $_pageSize، '
+                          '$_pageSize کر کے لوڈ ہوتی ہے۔ Search covers '
+                          'all vouchers; the list loads $_pageSize at '
+                          'a time.',
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: Colors.grey.shade600),
+                        ),
                       ),
                     ),
                     if (vouchers.isEmpty)
@@ -492,8 +702,17 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                       Expanded(
                         child: ListView.builder(
                           padding: const EdgeInsets.all(16.0),
-                          itemCount: vouchers.length,
+                          itemCount: vouchers.length + 1,
                           itemBuilder: (context, index) {
+                            if (index == vouchers.length) {
+                              return LoadMoreFooter(
+                                hasMore: _hasMore && _offlineSavedAt == null,
+                                isLoadingMore: _loadingMore,
+                                loadedCount: vouchers.length,
+                                totalCount: _totalMatching,
+                                onLoadMore: _loadMore,
+                              );
+                            }
                             final v = vouchers[index];
                             final isPaid = v.status == FeeStatus.paid;
                             final isPartial = v.status == FeeStatus.partial;
@@ -701,10 +920,8 @@ class _FeeVoucherListViewState extends State<FeeVoucherListView> {
                       ),
                   ],
                 );
-              }
-
-              return const SizedBox.shrink();
-            },
+              },
+            ),
           ),
         );
       },

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -120,6 +121,9 @@ class StudentRemoteDataSourceImpl implements StudentRemoteDataSource {
     await _ensureRollNumberAvailable(student.rollNumber);
     try {
       await _client.from('students').insert(student.toSupabaseJson());
+      AuditLogger.log(AuditActions.studentCreated, 'student',
+          summary:
+              'Admitted ${student.fullName} (Roll ${student.rollNumber}, ${student.gradeOrDepartment})');
     } catch (e) {
       if (!isPhase6SetupMissing(e)) rethrow;
       // Phase 6a SQL not run yet: the class/profile columns do not
@@ -129,6 +133,9 @@ class StudentRemoteDataSourceImpl implements StudentRemoteDataSource {
       final coreOnly = student.toSupabaseJson()
         ..removeWhere((key, _) => studentPhase6Columns.contains(key));
       await _client.from('students').insert(coreOnly);
+      AuditLogger.log(AuditActions.studentCreated, 'student',
+          summary:
+              'Admitted ${student.fullName} (Roll ${student.rollNumber}, ${student.gradeOrDepartment})');
       if (student.hasPhase6Details) {
         throw const StudentDetailsNotSavedException();
       }
@@ -163,6 +170,10 @@ class StudentRemoteDataSourceImpl implements StudentRemoteDataSource {
           .eq('id', student.id)
           .select()
           .single();
+      AuditLogger.log(AuditActions.studentUpdated, 'student',
+          entityId: student.id,
+          summary:
+              'Updated ${student.fullName} (Roll ${student.rollNumber})${student.isActive ? '' : ' — marked inactive'}');
       return StudentModel.fromJson(Map<String, dynamic>.from(data));
     } catch (e) {
       if (!isPhase6SetupMissing(e)) rethrow;

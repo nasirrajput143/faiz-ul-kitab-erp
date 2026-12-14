@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/settings_management/data/models/institution_settings_model.dart';
 
@@ -51,5 +52,12 @@ class SettingsRemoteDataSourceImpl implements SettingsRemoteDataSource {
           .from('institution_settings')
           .insert(settings.toSupabaseJson());
     }
+    // Phase 7c audit (fire-and-forget, silent pre-SQL).
+    AuditLogger.log(
+      AuditActions.settingsUpdated,
+      'institution_settings',
+      entityId: existingId?.toString(),
+      summary: 'Institution settings updated (${settings.institutionName})',
+    );
   }
 }

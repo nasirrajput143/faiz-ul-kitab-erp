@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
 import 'package:faiz_ul_kitab/features/auth/data/models/user_profile_model.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
@@ -105,7 +106,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     if (user == null) {
       throw Exception('Sign in failed: User returned was null.');
     }
-    return _profileForUser(user, email);
+    final profile = await _profileForUser(user, email);
+    // Phase 7c audit (fire-and-forget, silent pre-SQL).
+    AuditLogger.log(
+      AuditActions.login,
+      'auth',
+      entityId: user.id,
+      summary: '${profile.email} (${profile.role.name}) signed in',
+    );
+    return profile;
   }
 
   @override

@@ -340,3 +340,28 @@ In the app:
   without the structured details (Urdu notice), and ID cards /
   certificates work as normal. If Phase 6a has not run, exam
   subjects key off class-name text instead of classes.
+
+## Phase 7 — calendar, leave, audit log, device tokens (one SQL file)
+
+Run **`phase7_operations.sql`** in the SQL Editor, after all Phase 6
+files, then run the read-only **`phase7_verify.sql`** — every row
+should say `OK`. Full order:
+
+`phase1_missing_tables` → `phase1_rls_policies` →
+`phase3_parent_links` → `fix_table_grants` →
+`phase5_trust_foundation` → `phase6a_structure` →
+`phase6b_finance` → `phase6c_exams_hifz` → **`phase7_operations`**
+→ `phase7_verify` (check only).
+
+It creates `calendar_events` (holidays/events/exams by audience),
+`leave_applications` (student/teacher leave with admin/principal
+approval), `audit_logs` (append-only: who did what; admin/principal
+can read, nobody can edit or delete through the app), and
+`device_tokens` (only used if the optional Firebase push setup in
+`docs/PUSH_SETUP.md` is completed). Idempotent and additive.
+
+Before this SQL is run the app still works: Calendar/Leave/Audit
+screens show an Urdu setup message naming the file, attendance and
+everything else behave as before, and audit logging silently skips.
+CSV import, backup export, pagination, offline cache and the
+Urdu/RTL + Hijri features need no SQL.

@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:async';
+
+import 'package:faiz_ul_kitab/core/cache/offline_banner.dart';
+import 'package:faiz_ul_kitab/core/cache/offline_cache.dart';
+import 'package:faiz_ul_kitab/core/i18n/i18n.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/presentation/widgets/upcoming_events_widget.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
+import 'package:faiz_ul_kitab/core/utils/hijri_date.dart';
 import 'package:faiz_ul_kitab/core/ui/molecules/app_error_widget.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_bloc.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_event.dart';
@@ -49,7 +56,7 @@ class DashboardView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Faiz-ul-Kitab Executive ERP'),
+        title: Text(context.tr('dashboard_title')),
         actions: [
           BlocBuilder<AppBloc, AppState>(
             builder: (context, appState) {
@@ -58,8 +65,9 @@ class DashboardView extends StatelessWidget {
                 icon: Icon(isDark
                     ? Icons.light_mode_rounded
                     : Icons.dark_mode_rounded),
-                tooltip:
-                    isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                tooltip: isDark
+                    ? context.tr('switch_to_light')
+                    : context.tr('switch_to_dark'),
                 onPressed: () {
                   final nextMode = isDark ? ThemeMode.light : ThemeMode.dark;
                   context.read<AppBloc>().add(AppThemeModeChanged(nextMode));
@@ -75,17 +83,77 @@ class DashboardView extends StatelessWidget {
           ),
         ],
       ),
-      body: BlocBuilder<DashboardBloc, DashboardState>(
+      body: BlocConsumer<DashboardBloc, DashboardState>(
+        listener: (context, state) {
+          // Phase 7D: cache the summary for offline viewing.
+          if (state is DashboardLoaded) {
+            final st = state.stats;
+            unawaited(DashboardCache.save({
+              'total_students': st.totalStudents,
+              'total_staff': st.totalStaff,
+              'monthly_fee_collected': st.monthlyFeeCollected,
+              'outstanding_fees': st.outstandingFees,
+              'hifz_students_count': st.hifzStudentsCount,
+            }));
+          }
+        },
         builder: (context, state) {
           if (state is DashboardLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (state is DashboardError) {
-            return AppErrorWidget(
-              message: state.message,
-              onRetry: () {
-                context.read<DashboardBloc>().add(LoadDashboardData());
+            // Offline: show the last cached summary with a banner
+            // instead of a dead end, when one exists.
+            return FutureBuilder<CacheEntry?>(
+              future: DashboardCache.read(),
+              builder: (context, snap) {
+                final entry = snap.data;
+                final payload = entry?.payload;
+                if (entry == null || payload is! Map) {
+                  return AppErrorWidget(
+                    message: state.message,
+                    onRetry: () {
+                      context.read<DashboardBloc>().add(LoadDashboardData());
+                    },
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    OfflineBanner(
+                      savedAt: entry.savedAt,
+                      onRetry: () {
+                        context.read<DashboardBloc>().add(LoadDashboardData());
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(context.tr('dashboard_title'),
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 8),
+                            Text(
+                                '${context.tr('total_students')}: ${payload['total_students'] ?? '-'}'),
+                            Text(
+                                '${context.tr('total_teachers')}: ${payload['total_staff'] ?? '-'}'),
+                            Text(
+                                '${context.tr('fee_collected')}: ${payload['monthly_fee_collected'] ?? '-'}'),
+                            Text(
+                                '${context.tr('outstanding_dues')}: ${payload['outstanding_fees'] ?? '-'}'),
+                            Text(
+                                '${context.tr('hifz_department')}: ${payload['hifz_students_count'] ?? '-'}'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
               },
             );
           }
@@ -103,18 +171,35 @@ class DashboardView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 1. Professional Super Admin Hero Header
-                    const PortalHeroHeader(
-                      title: 'Assalamu Alaikum, Administrator',
-                      subtitle:
-                          'Faiz-ul-Kitab Educational Complex • Executive Hub',
-                      roleBadge: 'SUPER ADMIN / منتظمِ اعلٰی',
+                    PortalHeroHeader(
+                      title: context.tr('dashboard_hero_title'),
+                      subtitle: context.tr('dashboard_hero_subtitle'),
+                      roleBadge: context.tr('super_admin'),
                       icon: Icons.admin_panel_settings_rounded,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 10),
+                    // Phase 7E: Gregorian + Hijri date (tabular calendar,
+                    // ±1 day vs Umm al-Qura/moon sighting).
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_month_rounded,
+                            size: 18, color: theme.primaryColor),
+                        const SizedBox(width: 6),
+                        HijriDateLabel(
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Phase 7A: upcoming calendar events (hides itself
+                    // when there are none or before the SQL is run).
+                    const UpcomingEventsWidget(),
+                    const SizedBox(height: 20),
 
                     // 2. 10-Tile Master Quick Action Shortcut Matrix
                     Text(
-                      'Institutional Quick Actions / فوری انتظامی سہولیات',
+                      context.tr('quick_actions'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -123,8 +208,8 @@ class DashboardView extends StatelessWidget {
                     PortalShortcutGrid(
                       items: [
                         ShortcutItem(
-                          label: 'Students List',
-                          urduLabel: 'طلباء ڈائریکٹری',
+                          label: context.tr('students_list'),
+                          urduLabel: context.isUrdu ? null : 'طلباء ڈائریکٹری',
                           icon: Icons.school_rounded,
                           color: AppColors.primary,
                           badgeText: '${stats.totalStudents}',
@@ -132,8 +217,8 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.studentsList),
                         ),
                         ShortcutItem(
-                          label: 'Faculty / Staff',
-                          urduLabel: 'اساتذہ و عملہ',
+                          label: context.tr('faculty_staff'),
+                          urduLabel: context.isUrdu ? null : 'اساتذہ و عملہ',
                           icon: Icons.badge_rounded,
                           color: Colors.indigo,
                           badgeText: '${stats.totalStaff}',
@@ -141,8 +226,8 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.teachersList),
                         ),
                         ShortcutItem(
-                          label: 'Attendance',
-                          urduLabel: 'حاضری ریکارڈ',
+                          label: context.tr('attendance'),
+                          urduLabel: context.isUrdu ? null : 'حاضری ریکارڈ',
                           icon: Icons.fact_check_rounded,
                           color: Colors.teal,
                           badgeText: '${stats.studentAttendancePercentage}%',
@@ -150,8 +235,8 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.attendanceSummary),
                         ),
                         ShortcutItem(
-                          label: 'Hifz Progress',
-                          urduLabel: 'حفظ و ناظرہ',
+                          label: context.tr('hifz_progress'),
+                          urduLabel: context.isUrdu ? null : 'حفظ و ناظرہ',
                           icon: Icons.menu_book_rounded,
                           color: AppColors.accent,
                           badgeText: '${stats.hifzStudentsCount}',
@@ -159,48 +244,49 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.hifzProgress),
                         ),
                         ShortcutItem(
-                          label: 'Exam Results',
-                          urduLabel: 'امتحانی نتائج',
+                          label: context.tr('exam_results'),
+                          urduLabel: context.isUrdu ? null : 'امتحانی نتائج',
                           icon: Icons.grade_rounded,
                           color: Colors.purple,
                           onTap: () =>
                               context.pushNamed(RouteNames.academicResults),
                         ),
                         ShortcutItem(
-                          label: 'Timetable',
-                          urduLabel: 'نظام الاوقات',
+                          label: context.tr('timetable'),
+                          urduLabel: context.isUrdu ? null : 'نظام الاوقات',
                           icon: Icons.schedule_rounded,
                           color: Colors.blue,
                           onTap: () =>
                               context.pushNamed(RouteNames.timetableSchedule),
                         ),
                         ShortcutItem(
-                          label: 'Finance & Ledger',
-                          urduLabel: 'مالیات و کھاتہ',
+                          label: context.tr('finance_ledger'),
+                          urduLabel: context.isUrdu ? null : 'مالیات و کھاتہ',
                           icon: Icons.account_balance_wallet_rounded,
                           color: Colors.green.shade700,
                           onTap: () =>
                               context.pushNamed(RouteNames.financeOverview),
                         ),
                         ShortcutItem(
-                          label: 'Fee Vouchers',
-                          urduLabel: 'فیس واؤچر',
+                          label: context.tr('fee_vouchers'),
+                          urduLabel: context.isUrdu ? null : 'فیس واؤچر',
                           icon: Icons.receipt_long_rounded,
                           color: Colors.amber.shade900,
                           onTap: () =>
                               context.pushNamed(RouteNames.feeVouchers),
                         ),
                         ShortcutItem(
-                          label: 'Reports & Export',
-                          urduLabel: 'رپورٹس و اعدادوشمار',
+                          label: context.tr('reports_export'),
+                          urduLabel:
+                              context.isUrdu ? null : 'رپورٹس و اعدادوشمار',
                           icon: Icons.analytics_rounded,
                           color: Colors.deepOrange,
                           onTap: () =>
                               context.pushNamed(RouteNames.reportsOverview),
                         ),
                         ShortcutItem(
-                          label: 'System Settings',
-                          urduLabel: 'ترتیبات',
+                          label: context.tr('system_settings'),
+                          urduLabel: context.isUrdu ? null : 'ترتیبات',
                           icon: Icons.settings_rounded,
                           color: Colors.blueGrey,
                           onTap: () => context.pushNamed(RouteNames.settings),
@@ -211,7 +297,7 @@ class DashboardView extends StatelessWidget {
 
                     // 3. Top Primary Metric Cards Grid
                     Text(
-                      'Executive Metrics Overview / ادارتی اعدادوشمار',
+                      context.tr('metrics_overview'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -226,7 +312,7 @@ class DashboardView extends StatelessWidget {
                       physics: const NeverScrollableScrollPhysics(),
                       children: [
                         StatCardWidget(
-                          title: 'Total Students',
+                          title: context.tr('total_students'),
                           value: '${stats.totalStudents}',
                           icon: Icons.school_rounded,
                           color: theme.primaryColor,
@@ -234,7 +320,7 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.studentsList),
                         ),
                         StatCardWidget(
-                          title: 'Teachers / Staff',
+                          title: context.tr('teachers_staff_short'),
                           value: '${stats.totalStaff}',
                           icon: Icons.badge_rounded,
                           color: Colors.indigo,
@@ -242,7 +328,7 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.teachersList),
                         ),
                         StatCardWidget(
-                          title: "Today's Attendance",
+                          title: context.tr('todays_attendance'),
                           value: '${stats.studentAttendancePercentage}%',
                           icon: Icons.fact_check_rounded,
                           color: Colors.teal,
@@ -250,7 +336,7 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.attendanceSummary),
                         ),
                         StatCardWidget(
-                          title: 'Monthly Collection',
+                          title: context.tr('monthly_collection'),
                           value: formatPkrCompact(stats.monthlyFeeCollected),
                           icon: Icons.account_balance_wallet_rounded,
                           color: Colors.green.shade700,
@@ -258,8 +344,9 @@ class DashboardView extends StatelessWidget {
                               context.pushNamed(RouteNames.financeOverview),
                         ),
                         StatCardWidget(
-                          title: 'Hifz Dept Progress',
-                          value: '${stats.hifzStudentsCount} Enrolled',
+                          title: context.tr('hifz_dept_progress'),
+                          value:
+                              '${stats.hifzStudentsCount} ${context.tr('enrolled')}',
                           icon: Icons.menu_book_rounded,
                           color: Colors.amber.shade800,
                           onTap: () =>
@@ -313,21 +400,21 @@ class DashboardView extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Attendance Analytics',
+                Text(context.tr('attendance_analytics'),
                     style: theme.textTheme.titleMedium),
                 IconButton(
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  tooltip: 'Open Attendance Hub',
+                  tooltip: context.tr('attendance'),
                   onPressed: () =>
                       context.pushNamed(RouteNames.attendanceSummary),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            _buildProgressRow(context, 'Student Attendance',
+            _buildProgressRow(context, context.tr('student_attendance'),
                 stats.studentAttendancePercentage, Colors.teal),
             const SizedBox(height: 12),
-            _buildProgressRow(context, 'Staff Attendance',
+            _buildProgressRow(context, context.tr('staff_attendance'),
                 stats.staffAttendancePercentage, Colors.indigo),
           ],
         ),
@@ -376,11 +463,11 @@ class DashboardView extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Hifz Department Tracker',
+                Text(context.tr('hifz_department'),
                     style: theme.textTheme.titleMedium),
                 IconButton(
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  tooltip: 'Open Hifz Progress Tracker',
+                  tooltip: context.tr('hifz_tracker'),
                   onPressed: () => context.pushNamed(RouteNames.hifzProgress),
                 ),
               ],
@@ -391,7 +478,7 @@ class DashboardView extends StatelessWidget {
                 Expanded(
                   child: _buildHifzStatTile(
                     context,
-                    'Enrolled Students',
+                    context.tr('enrolled_students'),
                     '${stats.hifzStudentsCount}',
                     Colors.amber.shade900,
                   ),
@@ -400,7 +487,7 @@ class DashboardView extends StatelessWidget {
                 Expanded(
                   child: _buildHifzStatTile(
                     context,
-                    'Huffaz This Month',
+                    context.tr('huffaz_this_month'),
                     '${stats.hifzCompletionsThisMonth}',
                     Colors.green.shade800,
                   ),
@@ -449,10 +536,11 @@ class DashboardView extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Finance Overview', style: theme.textTheme.titleMedium),
+                Text(context.tr('finance_overview'),
+                    style: theme.textTheme.titleMedium),
                 IconButton(
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  tooltip: 'Open Finance & Accounts',
+                  tooltip: context.tr('finance_accounts'),
                   onPressed: () =>
                       context.pushNamed(RouteNames.financeOverview),
                 ),
@@ -465,7 +553,7 @@ class DashboardView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Collected This Month',
+                      Text(context.tr('collected_this_month'),
                           style: theme.textTheme.bodySmall),
                       const SizedBox(height: 4),
                       Text(formatPkr(stats.monthlyFeeCollected),
@@ -479,7 +567,7 @@ class DashboardView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Outstanding Dues',
+                      Text(context.tr('outstanding_dues'),
                           style: theme.textTheme.bodySmall),
                       const SizedBox(height: 4),
                       Text(formatPkr(stats.outstandingFees),
@@ -505,10 +593,11 @@ class DashboardView extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Notice Board', style: theme.textTheme.titleMedium),
+            Text(context.tr('notice_board'),
+                style: theme.textTheme.titleMedium),
             TextButton(
               onPressed: () => context.pushNamed(RouteNames.notices),
-              child: const Text('View All'),
+              child: Text(context.tr('view_all')),
             ),
           ],
         ),
@@ -518,9 +607,9 @@ class DashboardView extends StatelessWidget {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: notices.isEmpty
-              ? const ListTile(
-                  leading: Icon(Icons.campaign_rounded, color: Colors.grey),
-                  title: Text('No notices yet.'),
+              ? ListTile(
+                  leading: const Icon(Icons.campaign_rounded, color: Colors.grey),
+                  title: Text(context.tr('no_notices')),
                 )
               : ListView.separated(
                   shrinkWrap: true,
@@ -547,17 +636,17 @@ class DashboardView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Recent System Log', style: theme.textTheme.titleMedium),
+        Text(context.tr('recent_activity'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 10),
         Card(
           elevation: 1,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: activities.isEmpty
-              ? const ListTile(
-                  leading:
-                      Icon(Icons.history_rounded, size: 20, color: Colors.grey),
-                  title: Text('No recent activity yet.'),
+              ? ListTile(
+                  leading: const Icon(Icons.history_rounded,
+                      size: 20, color: Colors.grey),
+                  title: Text(context.tr('no_recent_activity')),
                 )
               : ListView.separated(
                   shrinkWrap: true,

@@ -14,6 +14,9 @@ import 'package:faiz_ul_kitab/features/attendance_management/presentation/widget
 import 'package:faiz_ul_kitab/features/attendance_management/domain/entities/attendance_record.dart';
 import 'package:faiz_ul_kitab/features/structure_management/data/datasources/structure_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/data/datasources/calendar_leave_remote_datasource.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/data/models/calendar_event_model.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/domain/calendar_leave_logic.dart';
 
 class MarkAttendancePage extends StatelessWidget {
   final String? initialFilter;
@@ -68,6 +71,19 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
   Map<String, ({String? classId, String? sectionId})> _studentClassLinks =
       const {};
 
+  // Phase 7 calendar/leave context for the selected date: holiday
+  // banner + approved-student-leave pre-select. Both stay empty until
+  // supabase/phase7_operations.sql runs, so attendance works exactly
+  // as before meanwhile.
+  final CalendarLeaveRemoteDataSource _calendarLeaveDataSource =
+      CalendarLeaveRemoteDataSourceImpl();
+  List<CalendarEventModel> _holidaysOnSelectedDate = const [];
+  Set<String> _approvedLeaveStudentIds = const {};
+  DateTime? _calendarContextDate;
+  // Guards the pre-select to once per roster load (date+type), so a
+  // manual status change afterwards is never forced back to Leave.
+  String? _leavePreselectAppliedKey;
+
   final List<String> _departments = const [
     'ALL',
     'Hifz Department',
@@ -81,6 +97,67 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
     super.initState();
     _statusFilter = widget.initialFilter ?? 'all';
     _loadStudentClassLinks();
+    _loadCalendarContext(_selectedDate);
+  }
+
+  Future<void> _loadCalendarContext(DateTime date) async {
+    try {
+      final holidays =
+          await _calendarLeaveDataSource.getHolidaysOnDate(date);
+      final leaveIds = await _calendarLeaveDataSource
+          .getApprovedStudentLeaveIdsOnDate(date);
+      if (!mounted || !isSameDay(date, _selectedDate)) return;
+      setState(() {
+        _holidaysOnSelectedDate = holidays;
+        _approvedLeaveStudentIds = leaveIds;
+        _calendarContextDate = dateOnly(date);
+      });
+      _maybeApplyLeavePreselect();
+    } catch (_) {
+      // Phase 7 SQL not run yet (or offline): no banner, no
+      // pre-select, attendance unchanged.
+      if (!mounted) return;
+      setState(() {
+        _holidaysOnSelectedDate = const [];
+        _approvedLeaveStudentIds = const {};
+        _calendarContextDate = null;
+      });
+    }
+  }
+
+  /// Pre-selects Leave for students with approved leave covering the
+  /// selected date, only on rows not already marked (empty record id
+  /// = no saved attendance row yet). Runs once per roster load.
+  void _maybeApplyLeavePreselect() {
+    if (!mounted || _selectedType != 'student') return;
+    if (_calendarContextDate == null ||
+        !isSameDay(_calendarContextDate!, _selectedDate)) {
+      return;
+    }
+    final key =
+        '${CalendarEventModel.formatDate(_selectedDate)}|$_selectedType';
+    if (_leavePreselectAppliedKey == key) return;
+    final bloc = context.read<AttendanceBloc>();
+    final state = bloc.state;
+    if (state is! AttendanceRosterLoaded) return;
+    if (!isSameDay(state.date, _selectedDate) || state.type != 'student') {
+      return;
+    }
+    _leavePreselectAppliedKey = key;
+    for (final record in state.roster) {
+      final preselect = leavePreselectStatusName(
+        personType: 'student',
+        alreadyMarked: record.id.isNotEmpty,
+        hasApprovedLeave: _approvedLeaveStudentIds.contains(record.personId),
+      );
+      if (preselect == 'leave' && record.status != AttendanceStatus.leave) {
+        bloc.add(ToggleAttendanceStatus(
+          recordId: record.id,
+          personId: record.personId,
+          newStatus: AttendanceStatus.leave,
+        ));
+      }
+    }
   }
 
   Future<void> _loadStudentClassLinks() async {
@@ -113,6 +190,7 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
     if (dept == null) return;
     setState(() {
       _selectedDepartment = dept;
+      _leavePreselectAppliedKey = null;
     });
     context.read<AttendanceBloc>().add(
           LoadDailyRoster(
@@ -127,6 +205,7 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
     if (_selectedType == type) return;
     setState(() {
       _selectedType = type;
+      _leavePreselectAppliedKey = null;
     });
     context.read<AttendanceBloc>().add(
           LoadDailyRoster(
@@ -162,7 +241,12 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
     if (picked != null && picked != _selectedDate) {
       setState(() {
         _selectedDate = picked;
+        _leavePreselectAppliedKey = null;
+        _holidaysOnSelectedDate = const [];
+        _approvedLeaveStudentIds = const {};
+        _calendarContextDate = null;
       });
+      _loadCalendarContext(picked);
       bloc.add(
         LoadDailyRoster(
           picked,
@@ -200,6 +284,8 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
             tooltip: 'Refresh / تازہ کاری',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
+              _leavePreselectAppliedKey = null;
+              _loadCalendarContext(_selectedDate);
               context.read<AttendanceBloc>().add(
                     LoadDailyRoster(
                       _selectedDate,
@@ -213,6 +299,9 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
       ),
       body: BlocListener<AttendanceBloc, AttendanceState>(
         listener: (context, state) {
+          if (state is AttendanceRosterLoaded) {
+            _maybeApplyLeavePreselect();
+          }
           if (state is AttendanceSubmitSuccess) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -403,6 +492,34 @@ class _MarkAttendanceViewState extends State<MarkAttendanceView> {
               ),
             ),
             const Divider(height: 1),
+
+            // Phase 7: holiday banner for the selected date.
+            if (_holidaysOnSelectedDate.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                color: Colors.red.shade50,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.event_busy_rounded,
+                        color: Colors.red.shade700, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Holiday / چھٹی: '
+                        '${_holidaysOnSelectedDate.map((e) => e.title).join(', ')}'
+                        ' — attendance can still be marked if needed.',
+                        style: TextStyle(
+                          color: Colors.red.shade900,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
             // Content Roster List
             Expanded(

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/grading/grading_scale.dart';
@@ -202,6 +203,17 @@ class ExamsRemoteDataSourceImpl implements ExamsRemoteDataSource {
         throw StateError(
             'Exam was not updated. Only admin/principal can publish.');
       }
+      // Phase 7c audit (fire-and-forget, silent pre-SQL).
+      AuditLogger.log(
+        published
+            ? AuditActions.examPublished
+            : AuditActions.examUnpublished,
+        'exam',
+        entityId: examId,
+        summary: published
+            ? 'Published exam results'
+            : 'Unpublished exam results (hidden from families)',
+      );
     });
   }
 

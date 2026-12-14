@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:faiz_ul_kitab/core/i18n/i18n.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/export/export_helpers.dart';
@@ -129,7 +130,7 @@ class _FeeCollectionViewState extends State<FeeCollectionView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fee Collection'),
+        title: Text(context.tr('collect_fee')),
       ),
       body: BlocListener<FinanceBloc, FinanceState>(
         listener: (context, state) {

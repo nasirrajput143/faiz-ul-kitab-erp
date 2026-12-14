@@ -52,6 +52,11 @@ import 'package:faiz_ul_kitab/features/structure_management/presentation/pages/s
 import 'package:faiz_ul_kitab/features/notices/presentation/pages/notice_creation_page.dart';
 import 'package:faiz_ul_kitab/features/exams/presentation/pages/exams_page.dart';
 import 'package:faiz_ul_kitab/features/hifz_management/presentation/pages/hifz_student_progress_page.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/presentation/pages/calendar_page.dart';
+import 'package:faiz_ul_kitab/features/calendar_leave/presentation/pages/leave_applications_page.dart';
+import 'package:faiz_ul_kitab/features/data_tools/presentation/pages/import_page.dart';
+import 'package:faiz_ul_kitab/features/data_tools/presentation/pages/backup_page.dart';
+import 'package:faiz_ul_kitab/features/audit_log/presentation/pages/audit_log_page.dart';
 
 class AppRouter {
   static String _defaultLocationForRole(UserRole role) {
@@ -74,6 +79,21 @@ class AppRouter {
     // accountant otherwise have full access below.
     if (location == RouteNames.userAccountsPath) {
       return role == UserRole.admin;
+    }
+
+    // Phase 7 restricted tools (checked before the broad admin access).
+    if (location == RouteNames.backupExportPath) {
+      return role == UserRole.admin;
+    }
+    if (location == RouteNames.dataImportPath ||
+        location == RouteNames.auditLogPath) {
+      return role == UserRole.admin || role == UserRole.principal;
+    }
+    if (location == RouteNames.leaveApplicationsPath) {
+      return role != UserRole.accountant;
+    }
+    if (location == RouteNames.calendarPath) {
+      return true; // Audience filtering happens in page + RLS.
     }
 
     if (role == UserRole.admin ||
@@ -444,6 +464,31 @@ class AppRouter {
               path: RouteNames.noticeManagePath,
               name: RouteNames.noticeManage,
               builder: (context, state) => const NoticeCreationPage(),
+            ),
+            GoRoute(
+              path: RouteNames.calendarPath,
+              name: RouteNames.calendar,
+              builder: (context, state) => const CalendarPage(),
+            ),
+            GoRoute(
+              path: RouteNames.leaveApplicationsPath,
+              name: RouteNames.leaveApplications,
+              builder: (context, state) => const LeaveApplicationsPage(),
+            ),
+            GoRoute(
+              path: RouteNames.dataImportPath,
+              name: RouteNames.dataImport,
+              builder: (context, state) => const DataImportPage(),
+            ),
+            GoRoute(
+              path: RouteNames.backupExportPath,
+              name: RouteNames.backupExport,
+              builder: (context, state) => const BackupExportPage(),
+            ),
+            GoRoute(
+              path: RouteNames.auditLogPath,
+              name: RouteNames.auditLog,
+              builder: (context, state) => const AuditLogPage(),
             ),
           ],
         ),

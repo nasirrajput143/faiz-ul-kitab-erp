@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/config/app_config.dart';
 import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
+import 'package:faiz_ul_kitab/core/i18n/i18n.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_bloc.dart';
 import 'package:faiz_ul_kitab/features/app/presentation/bloc/app_event.dart';
@@ -19,13 +20,12 @@ class AppDrawer extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign Out / لاگ آؤٹ'),
-        content: const Text(
-            'Are you sure you want to sign out of Faiz-ul-Kitab ERP?'),
+        title: Text(context.tr('sign_out')),
+        content: Text(context.tr('logout_confirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.tr('cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -34,8 +34,8 @@ class AppDrawer extends StatelessWidget {
               Navigator.pop(context); // Close drawer
               context.read<AuthBloc>().add(SignOutEvent());
             },
-            child:
-                const Text('Sign Out', style: TextStyle(color: Colors.white)),
+            child: Text(context.tr('sign_out'),
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -77,8 +77,8 @@ class AppDrawer extends StatelessWidget {
                             color: Colors.white,
                           ),
                           tooltip: isDark
-                              ? 'Switch to Light Theme'
-                              : 'Switch to Dark Theme',
+                              ? context.tr('switch_to_light')
+                              : context.tr('switch_to_dark'),
                           onPressed: () {
                             final nextMode =
                                 isDark ? ThemeMode.light : ThemeMode.dark;
@@ -103,7 +103,7 @@ class AppDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.home),
-            title: const Text('Home'),
+            title: Text(context.tr('home')),
             onTap: () {
               Navigator.pop(context);
               context.goNamed(RouteNames.dashboard);
@@ -120,7 +120,7 @@ class AppDrawer extends StatelessWidget {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.badge_rounded),
-                      title: const Text('Teacher Portal'),
+                      title: Text(context.tr('teacher_portal')),
                       onTap: () {
                         Navigator.pop(context);
                         context.goNamed(RouteNames.teacherPortal);
@@ -128,7 +128,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.school_rounded),
-                      title: const Text('My Students Directory'),
+                      title: Text(context.tr('my_students')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.teacherRoster);
@@ -136,7 +136,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.how_to_reg_rounded),
-                      title: const Text('Daily Attendance'),
+                      title: Text(context.tr('daily_attendance')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.markAttendance);
@@ -144,7 +144,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.class_rounded),
-                      title: const Text('Classes & Subjects / کلاسز'),
+                      title: Text(context.tr('classes_subjects')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.structureManagement);
@@ -152,7 +152,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.auto_stories_rounded),
-                      title: const Text('Hifz Records'),
+                      title: Text(context.tr('hifz_progress')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.hifzProgress);
@@ -160,7 +160,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.assignment_rounded),
-                      title: const Text('Exams / امتحانات'),
+                      title: Text(context.tr('exams')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.exams);
@@ -175,7 +175,7 @@ class AppDrawer extends StatelessWidget {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.school_rounded),
-                      title: const Text('Student Portal'),
+                      title: Text(context.tr('student_portal')),
                       onTap: () {
                         Navigator.pop(context);
                         context.goNamed(RouteNames.studentPortal);
@@ -183,7 +183,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.auto_stories_rounded),
-                      title: const Text('Hifz Progress Tracker'),
+                      title: Text(context.tr('hifz_tracker')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.hifzProgress);
@@ -191,7 +191,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.fact_check_rounded),
-                      title: const Text('My Attendance History'),
+                      title: Text(context.tr('my_attendance_history')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.attendanceSummary);
@@ -206,7 +206,7 @@ class AppDrawer extends StatelessWidget {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.family_restroom_rounded),
-                      title: const Text('Parent Portal'),
+                      title: Text(context.tr('parent_portal')),
                       onTap: () {
                         Navigator.pop(context);
                         context.goNamed(RouteNames.parentPortal);
@@ -214,7 +214,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.auto_stories_rounded),
-                      title: const Text('Children Hifz Progress'),
+                      title: Text(context.tr('children_hifz')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.hifzProgress);
@@ -222,7 +222,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.fact_check_rounded),
-                      title: const Text('Attendance History'),
+                      title: Text(context.tr('attendance_history')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.attendanceSummary);
@@ -230,7 +230,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     ListTile(
                       leading: const Icon(Icons.receipt_long_rounded),
-                      title: const Text('Fee Vouchers'),
+                      title: Text(context.tr('fee_vouchers')),
                       onTap: () {
                         Navigator.pop(context);
                         context.pushNamed(RouteNames.feeVouchers);
@@ -245,7 +245,7 @@ class AppDrawer extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.dashboard_rounded),
-                    title: const Text('Dashboard'),
+                    title: Text(context.tr('dashboard')),
                     onTap: () {
                       Navigator.pop(context);
                       context.goNamed(RouteNames.dashboard);
@@ -253,7 +253,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.school_rounded),
-                    title: const Text('Students Directory'),
+                    title: Text(context.tr('students_directory')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.studentsList);
@@ -261,7 +261,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.badge_rounded),
-                    title: const Text('Teachers & Staff'),
+                    title: Text(context.tr('teachers_staff')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.teachersList);
@@ -269,7 +269,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.account_balance_wallet_rounded),
-                    title: const Text('Finance & Accounts'),
+                    title: Text(context.tr('finance_accounts')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.financeOverview);
@@ -277,7 +277,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.how_to_reg_rounded),
-                    title: const Text('Attendance Management'),
+                    title: Text(context.tr('attendance_management')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.markAttendance);
@@ -285,7 +285,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.auto_stories_rounded),
-                    title: const Text('Hifz Progress Tracker'),
+                    title: Text(context.tr('hifz_tracker')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.hifzProgress);
@@ -293,7 +293,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.receipt_long_rounded),
-                    title: const Text('Fee Vouchers / واؤچرز'),
+                    title: Text(context.tr('fee_vouchers')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.feeVouchers);
@@ -301,7 +301,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.account_tree_rounded),
-                    title: const Text('Fee Structures / فیس اسٹرکچر'),
+                    title: Text(context.tr('fee_structures')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.feeStructures);
@@ -309,7 +309,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.pending_actions_rounded),
-                    title: const Text('Dues & Defaulters / بقایا جات'),
+                    title: Text(context.tr('dues_defaulters')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.duesAgeing);
@@ -317,7 +317,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.volunteer_activism_rounded),
-                    title: const Text('Donations / عطیات'),
+                    title: Text(context.tr('donations')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.donations);
@@ -325,7 +325,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.payments_rounded),
-                    title: const Text('Payroll / تنخواہیں'),
+                    title: Text(context.tr('payroll')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.payroll);
@@ -333,7 +333,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.class_rounded),
-                    title: const Text('Classes & Subjects / کلاسز و مضامین'),
+                    title: Text(context.tr('classes_subjects')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.structureManagement);
@@ -341,7 +341,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.grade_rounded),
-                    title: const Text('Exam Results / امتحانی نتائج'),
+                    title: Text(context.tr('exam_results')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.academicResults);
@@ -349,7 +349,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.assignment_rounded),
-                    title: const Text('Exams / امتحانات'),
+                    title: Text(context.tr('exams')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.exams);
@@ -357,7 +357,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.schedule_rounded),
-                    title: const Text('Timetable / نظام الاوقات'),
+                    title: Text(context.tr('timetable')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.timetableSchedule);
@@ -365,7 +365,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.campaign_rounded),
-                    title: const Text('Notices & Circulars / اعلانات'),
+                    title: Text(context.tr('notices_circulars')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.notices);
@@ -373,7 +373,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.workspace_premium_rounded),
-                    title: const Text('Certificates / اسناد'),
+                    title: Text(context.tr('certificates')),
                     onTap: () {
                       final rootContext =
                           Navigator.of(context, rootNavigator: true).context;
@@ -383,7 +383,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.analytics_rounded),
-                    title: const Text('Reports & Analytics Hub'),
+                    title: Text(context.tr('reports_analytics')),
                     onTap: () {
                       Navigator.pop(context);
                       context.pushNamed(RouteNames.reportsOverview);
@@ -393,9 +393,48 @@ class AppDrawer extends StatelessWidget {
               );
             },
           ),
+          // Phase 7: calendar/leave for everyone (leave excludes
+          // accountant), data tools + audit for admin/principal.
+          BlocBuilder<AuthBloc, AuthState>(
+            builder: (context, authState) {
+              final role = authState is AuthenticatedState
+                  ? authState.user.role
+                  : UserRole.admin;
+              Widget tile(IconData icon, String key, String route) {
+                return ListTile(
+                  leading: Icon(icon),
+                  title: Text(context.tr(key)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.pushNamed(route);
+                  },
+                );
+              }
+
+              return Column(
+                children: [
+                  tile(Icons.calendar_month_rounded, 'calendar',
+                      RouteNames.calendar),
+                  if (role != UserRole.accountant)
+                    tile(Icons.event_note_rounded, 'leave_applications',
+                        RouteNames.leaveApplications),
+                  if (role == UserRole.admin ||
+                      role == UserRole.principal) ...[
+                    tile(Icons.upload_file_rounded, 'import',
+                        RouteNames.dataImport),
+                    tile(Icons.fact_check_rounded, 'audit_log',
+                        RouteNames.auditLog),
+                  ],
+                  if (role == UserRole.admin)
+                    tile(Icons.backup_rounded, 'backup',
+                        RouteNames.backupExport),
+                ],
+              );
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.settings_rounded),
-            title: const Text('Settings & Profile'),
+            title: Text(context.tr('settings_profile')),
             onTap: () {
               Navigator.pop(context);
               context.pushNamed(RouteNames.settings);
@@ -410,8 +449,8 @@ class AppDrawer extends StatelessWidget {
                     ? Icons.light_mode_rounded
                     : Icons.dark_mode_rounded),
                 title: Text(isDark
-                    ? 'Light Theme / لائٹ تھیم'
-                    : 'Dark Theme / ڈارک تھیم'),
+                    ? context.tr('light_theme')
+                    : context.tr('dark_theme')),
                 onTap: () {
                   final nextMode = isDark ? ThemeMode.light : ThemeMode.dark;
                   context.read<AppBloc>().add(AppThemeModeChanged(nextMode));
@@ -419,10 +458,26 @@ class AppDrawer extends StatelessWidget {
               );
             },
           ),
+          // Phase 7E: quick language toggle (full picker in Settings).
+          BlocBuilder<AppBloc, AppState>(
+            builder: (context, appState) {
+              final isUrdu = appState.language == AppLanguage.ur;
+              return ListTile(
+                leading: const Icon(Icons.language_rounded),
+                title: Text(context.tr('language')),
+                subtitle: Text(isUrdu ? 'اردو' : 'English'),
+                trailing: Text(isUrdu ? 'English' : 'اردو'),
+                onTap: () {
+                  context.read<AppBloc>().add(AppLanguageChanged(
+                      isUrdu ? AppLanguage.en : AppLanguage.ur));
+                },
+              );
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.logout_rounded, color: Colors.red),
-            title: const Text('Logout / لاگ آؤٹ',
-                style: TextStyle(color: Colors.red)),
+            title: Text(context.tr('logout'),
+                style: const TextStyle(color: Colors.red)),
             onTap: () => _showLogoutDialog(context),
           ),
         ],

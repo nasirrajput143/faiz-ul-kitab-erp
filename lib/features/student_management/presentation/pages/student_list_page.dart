@@ -1,4 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/cache/offline_banner.dart';
+import 'package:faiz_ul_kitab/core/cache/offline_cache.dart';
+import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
+import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
+import 'package:faiz_ul_kitab/core/pagination/pagination.dart';
+import 'package:faiz_ul_kitab/core/pagination/pagination_widgets.dart';
+import 'package:faiz_ul_kitab/features/student_management/data/models/student_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:faiz_ul_kitab/core/export/csv_export.dart';
@@ -12,8 +22,6 @@ import 'package:faiz_ul_kitab/features/student_management/data/repositories/stud
 import 'package:faiz_ul_kitab/features/student_management/domain/entities/student.dart';
 import 'package:faiz_ul_kitab/features/student_management/domain/repositories/student_repository.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_bloc.dart';
-import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_event.dart';
-import 'package:faiz_ul_kitab/features/student_management/presentation/bloc/student_state.dart';
 import 'package:faiz_ul_kitab/features/student_management/presentation/widgets/student_card_widget.dart';
 import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
 
@@ -41,7 +49,7 @@ class StudentListPage extends StatelessWidget {
               localDataSource: StudentLocalDataSourceImpl(),
               remoteDataSource: StudentRemoteDataSourceImpl(),
             ),
-      )..add(LoadStudents()),
+      ),
       child: StudentListView(
           initialDepartment: initialDepartment, initialStatus: initialStatus),
     );
@@ -70,15 +78,45 @@ class _StudentListViewState extends State<StudentListView> {
   String? _filterSectionId;
   int _classPickerReset = 0;
 
+  // Phase 7: server-side pagination + offline read cache. The list is
+  // fetched page by page (.range) directly from Supabase; search and
+  // department/status/class filters are applied server-side too, so
+  // search covers every student, not only the loaded pages.
+  static const int _pageSize = kDefaultPageSize;
+  final OfflineCache _cache = OfflineCache();
+  List<Student> _students = const [];
+  PageRequest _request = const PageRequest(pageSize: _pageSize);
+  bool _hasMore = false;
+  int? _totalMatching;
+  bool _loading = true;
+  bool _loadingMore = false;
+  String? _error;
+  DateTime? _offlineSavedAt;
+  DateTime? _lastUpdatedAt;
+  int? _totalCount;
+  int? _activeCount;
+  int? _hifzCount;
+  Timer? _searchDebounce;
+  int _fetchSeq = 0;
+
+  bool get _isUnfiltered =>
+      _searchController.text.trim().isEmpty &&
+      _selectedDepartment == 'ALL' &&
+      _statusFilter == 'ALL' &&
+      _filterClassId == null &&
+      _filterSectionId == null;
+
   @override
   void initState() {
     super.initState();
     _selectedDepartment = widget.initialDepartment ?? 'ALL';
     _statusFilter = widget.initialStatus ?? 'ALL';
+    _loadFirstPage();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -87,6 +125,179 @@ class _StudentListViewState extends State<StudentListView> {
       s.isHifzStudent ||
       s.gradeOrDepartment.toLowerCase().contains('hifz') ||
       s.gradeOrDepartment.contains('حفظ');
+
+  /// Builds the filtered students query (search + department + status
+  /// + class/section), all server-side.
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> _studentsQuery() {
+    var query = resolveSupabaseClient(null).from('students').select();
+    final term = sanitizeSearchTerm(_searchController.text);
+    if (term.isNotEmpty) {
+      query = query.or(orIlikeCondition(
+        const ['full_name', 'roll_number', 'father_name', 'guardian_phone'],
+        term,
+      ));
+    }
+    switch (_selectedDepartment) {
+      case 'HIFZ':
+        query =
+            query.or('is_hifz_student.eq.true,grade_or_department.ilike.%hifz%,'
+                'grade_or_department.ilike.%حفظ%');
+      case 'NAZRA':
+        query = query.ilike('grade_or_department', '%nazra%');
+      case 'DARS':
+        query = query.ilike('grade_or_department', '%dars%');
+      case 'TAJWEED':
+        query = query.ilike('grade_or_department', '%tajweed%');
+    }
+    if (_statusFilter == 'ACTIVE') query = query.eq('is_active', true);
+    if (_statusFilter == 'INACTIVE') query = query.eq('is_active', false);
+    if (_filterClassId != null) query = query.eq('class_id', _filterClassId!);
+    if (_filterSectionId != null) {
+      query = query.eq('section_id', _filterSectionId!);
+    }
+    return query;
+  }
+
+  Future<PageResult<Student>> _fetchPage(PageRequest request,
+      {required int alreadyLoaded}) async {
+    final response = await _studentsQuery()
+        .order('admission_date', ascending: false)
+        .order('full_name', ascending: true)
+        .range(request.from, request.to)
+        .count(CountOption.exact);
+    final students = (response.data as List)
+        .map((item) =>
+            StudentModel.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+    return PageResult<Student>(
+      items: students,
+      request: request,
+      totalCount: response.count,
+      loadedCount: alreadyLoaded + students.length,
+    );
+  }
+
+  /// Headline counts via exact-count queries (no rows transferred).
+  Future<void> _fetchStats() async {
+    final client = resolveSupabaseClient(null);
+    final total =
+        await client.from('students').select('id').count(CountOption.exact);
+    final active = await client
+        .from('students')
+        .select('id')
+        .eq('is_active', true)
+        .count(CountOption.exact);
+    final hifz = await client
+        .from('students')
+        .select('id')
+        .or('is_hifz_student.eq.true,grade_or_department.ilike.%hifz%,'
+            'grade_or_department.ilike.%حفظ%')
+        .count(CountOption.exact);
+    _totalCount = total.count;
+    _activeCount = active.count;
+    _hifzCount = hifz.count;
+  }
+
+  Future<void> _loadFirstPage() async {
+    final seq = ++_fetchSeq;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      const request = PageRequest(pageSize: _pageSize);
+      final result = await _fetchPage(request, alreadyLoaded: 0);
+      await _fetchStats();
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _students = result.items;
+        _request = request;
+        _hasMore = result.hasMore;
+        _totalMatching = result.totalCount;
+        _loading = false;
+        _offlineSavedAt = null;
+        _lastUpdatedAt = DateTime.now();
+      });
+      if (_isUnfiltered) {
+        // Cache the first page for offline viewing (read-only copy).
+        unawaited(_cache.save(OfflineCacheKeys.studentListFirstPage, {
+          'students': [
+            for (final s in result.items) StudentModel.fromStudent(s).toJson(),
+          ],
+          'totalMatching': result.totalCount,
+          'totalCount': _totalCount,
+          'activeCount': _activeCount,
+          'hifzCount': _hifzCount,
+        }));
+      }
+    } catch (e) {
+      if (!mounted || seq != _fetchSeq) return;
+      // Offline fallback: show the last saved first page (unfiltered
+      // browse only, so cached rows match what the screen claims).
+      if (_isUnfiltered) {
+        final entry = await _cache.read(OfflineCacheKeys.studentListFirstPage);
+        final payload = entry?.payload;
+        if (entry != null && payload is Map && mounted && seq == _fetchSeq) {
+          final cached = (payload['students'] as List? ?? const [])
+              .map((item) =>
+                  StudentModel.fromJson(Map<String, dynamic>.from(item as Map)))
+              .toList();
+          setState(() {
+            _students = cached;
+            _hasMore = false;
+            _totalMatching =
+                (payload['totalMatching'] as num?)?.toInt() ?? cached.length;
+            _totalCount = (payload['totalCount'] as num?)?.toInt();
+            _activeCount = (payload['activeCount'] as num?)?.toInt();
+            _hifzCount = (payload['hifzCount'] as num?)?.toInt();
+            _loading = false;
+            _offlineSavedAt = entry.savedAt;
+            _lastUpdatedAt = entry.savedAt;
+          });
+          return;
+        }
+      }
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _loading = false;
+        if (_students.isEmpty) {
+          _error = friendlyErrorMessage(e, action: 'load students');
+        }
+      });
+      if (_students.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friendlyErrorMessage(e, action: 'load students')),
+          backgroundColor: Colors.red,
+        ));
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _offlineSavedAt != null) return;
+    final seq = _fetchSeq;
+    setState(() => _loadingMore = true);
+    try {
+      final next = _request.next();
+      final result = await _fetchPage(next, alreadyLoaded: _students.length);
+      if (!mounted || seq != _fetchSeq) return;
+      setState(() {
+        _students = [..._students, ...result.items];
+        _request = next;
+        _hasMore = result.hasMore;
+        _totalMatching = result.totalCount ?? _totalMatching;
+        _loadingMore = false;
+        _lastUpdatedAt = DateTime.now();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(friendlyErrorMessage(e, action: 'load more students')),
+        backgroundColor: Colors.red,
+      ));
+    }
+  }
 
   void _clearFilters() {
     setState(() {
@@ -97,7 +308,7 @@ class _StudentListViewState extends State<StudentListView> {
       _filterSectionId = null;
       _classPickerReset++;
     });
-    context.read<StudentBloc>().add(const SearchStudents(''));
+    _loadFirstPage();
   }
 
   void _selectCategory(String dept, {String status = 'ALL'}) {
@@ -105,6 +316,7 @@ class _StudentListViewState extends State<StudentListView> {
       _selectedDepartment = dept;
       _statusFilter = status;
     });
+    _loadFirstPage();
   }
 
   @override
@@ -154,11 +366,10 @@ class _StudentListViewState extends State<StudentListView> {
             ],
           ),
           CsvExportButton(
-            tooltip: 'Export students (CSV)',
+            tooltip: 'Export loaded students (CSV) / '
+                'دکھائے گئے طلباء برآمد کریں',
             onPressed: () {
-              final state = context.read<StudentBloc>().state;
-              final students =
-                  state is StudentLoaded ? state.students : const <Student>[];
+              final students = _students;
               exportCsvWithFeedback(
                 context,
                 filename: exportCsvFilename('students'),
@@ -170,84 +381,57 @@ class _StudentListViewState extends State<StudentListView> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh / تروتازہ کریں',
-            onPressed: () {
-              context.read<StudentBloc>().add(LoadStudents());
-            },
+            onPressed: _loadFirstPage,
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          final bloc = context.read<StudentBloc>();
           await context.pushNamed(RouteNames.studentAdmission);
-          bloc.add(LoadStudents());
+          if (mounted) _loadFirstPage();
         },
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('New Admission / نیا داخلہ'),
       ),
-      body: BlocBuilder<StudentBloc, StudentState>(
-        builder: (context, state) {
-          if (state is StudentLoading) {
+      body: Builder(
+        builder: (context) {
+          if (_loading && _students.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
-
-          if (state is StudentError) {
+          if (_error != null && _students.isEmpty) {
             return AppErrorWidget(
-              message: state.message,
-              onRetry: () {
-                context.read<StudentBloc>().add(LoadStudents());
-              },
+              message: _error!,
+              onRetry: _loadFirstPage,
             );
           }
-
-          if (state is StudentLoaded) {
-            final allStudents = state.students;
-            final totalCount = allStudents.length;
-            final activeCount = allStudents.where((s) => s.isActive).length;
-            final hifzCount = allStudents.where(_isStudentHifz).length;
+          {
+            final totalCount = _totalCount ?? _students.length;
+            final activeCount =
+                _activeCount ?? _students.where((s) => s.isActive).length;
+            final hifzCount =
+                _hifzCount ?? _students.where(_isStudentHifz).length;
             final academicCount = totalCount - hifzCount;
-
-            final filteredStudents = state.filteredStudents.where((s) {
-              // Department Filter
-              if (_selectedDepartment != 'ALL') {
-                if (_selectedDepartment == 'HIFZ' && !_isStudentHifz(s))
-                  return false;
-                if (_selectedDepartment == 'NAZRA' &&
-                    !s.gradeOrDepartment.toLowerCase().contains('nazra'))
-                  return false;
-                if (_selectedDepartment == 'DARS' &&
-                    !s.gradeOrDepartment.toLowerCase().contains('dars'))
-                  return false;
-                if (_selectedDepartment == 'TAJWEED' &&
-                    !s.gradeOrDepartment.toLowerCase().contains('tajweed'))
-                  return false;
-              }
-
-              // Status Filter
-              if (_statusFilter == 'ACTIVE' && !s.isActive) return false;
-              if (_statusFilter == 'INACTIVE' && s.isActive) return false;
-
-              // Phase 6a class/section filter
-              if (_filterClassId != null && s.classId != _filterClassId) {
-                return false;
-              }
-              if (_filterSectionId != null && s.sectionId != _filterSectionId) {
-                return false;
-              }
-
-              return true;
-            }).toList();
+            // Search/filters already applied server-side; _students is
+            // the loaded pages of the matching set.
+            final filteredStudents = _students;
 
             return RefreshIndicator(
-              onRefresh: () async {
-                context.read<StudentBloc>().add(LoadStudents());
-              },
+              onRefresh: _loadFirstPage,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_offlineSavedAt != null)
+                      OfflineBanner(
+                        savedAt: _offlineSavedAt,
+                        onRetry: _loadFirstPage,
+                      )
+                    else if (_lastUpdatedAt != null) ...[
+                      LastUpdatedLabel(savedAt: _lastUpdatedAt!),
+                      const SizedBox(height: 8),
+                    ],
                     // 1. Professional Portal Hero Header
                     const PortalHeroHeader(
                       title: 'Student Management Portal',
@@ -397,10 +581,9 @@ class _StudentListViewState extends State<StudentListView> {
                           icon: Icons.person_add_alt_1_rounded,
                           color: AppColors.primary,
                           onTap: () async {
-                            final bloc = context.read<StudentBloc>();
                             await context
                                 .pushNamed(RouteNames.studentAdmission);
-                            bloc.add(LoadStudents());
+                            if (mounted) _loadFirstPage();
                           },
                         ),
                       ],
@@ -441,6 +624,7 @@ class _StudentListViewState extends State<StudentListView> {
                           _filterClassId = selection?.classId;
                           _filterSectionId = selection?.sectionId;
                         });
+                        _loadFirstPage();
                       },
                     ),
                     const SizedBox(height: 12),
@@ -457,10 +641,8 @@ class _StudentListViewState extends State<StudentListView> {
                                 icon: const Icon(Icons.clear_rounded),
                                 onPressed: () {
                                   _searchController.clear();
-                                  context
-                                      .read<StudentBloc>()
-                                      .add(const SearchStudents(''));
                                   setState(() {});
+                                  _loadFirstPage();
                                 },
                               )
                             : null,
@@ -470,8 +652,12 @@ class _StudentListViewState extends State<StudentListView> {
                             horizontal: 14, vertical: 12),
                       ),
                       onChanged: (query) {
-                        context.read<StudentBloc>().add(SearchStudents(query));
                         setState(() {});
+                        _searchDebounce?.cancel();
+                        _searchDebounce = Timer(
+                          const Duration(milliseconds: 400),
+                          _loadFirstPage,
+                        );
                       },
                     ),
                     const SizedBox(height: 12),
@@ -495,12 +681,20 @@ class _StudentListViewState extends State<StudentListView> {
                                 color: theme.primaryColor),
                           ),
                           Text(
-                            'Found: ${filteredStudents.length} Students',
+                            'Found: ${_totalMatching ?? filteredStudents.length} Students',
                             style: const TextStyle(
                                 fontWeight: FontWeight.w600, fontSize: 12),
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'تلاش تمام طلباء میں ہوتی ہے؛ فہرست $_pageSize، $_pageSize '
+                      'کر کے لوڈ ہوتی ہے۔ Search covers all students; '
+                      'the list loads $_pageSize at a time.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: Colors.grey.shade600),
                     ),
                     const SizedBox(height: 12),
 
@@ -541,15 +735,12 @@ class _StudentListViewState extends State<StudentListView> {
                           return StudentCardWidget(
                             student: student,
                             onTap: () async {
-                              final bloc = context.read<StudentBloc>();
                               await context.pushNamed(
                                 RouteNames.studentProfile,
                                 pathParameters: {'id': student.id},
                                 extra: student,
                               );
-                              if (context.mounted) {
-                                bloc.add(LoadStudents());
-                              }
+                              if (mounted) _loadFirstPage();
                             },
                           );
                         },
@@ -564,18 +755,23 @@ class _StudentListViewState extends State<StudentListView> {
                           return StudentCardWidget(
                             student: student,
                             onTap: () async {
-                              final bloc = context.read<StudentBloc>();
                               await context.pushNamed(
                                 RouteNames.studentProfile,
                                 pathParameters: {'id': student.id},
                                 extra: student,
                               );
-                              if (context.mounted) {
-                                bloc.add(LoadStudents());
-                              }
+                              if (mounted) _loadFirstPage();
                             },
                           );
                         },
+                      ),
+                    if (filteredStudents.isNotEmpty)
+                      LoadMoreFooter(
+                        hasMore: _hasMore && _offlineSavedAt == null,
+                        isLoadingMore: _loadingMore,
+                        loadedCount: filteredStudents.length,
+                        totalCount: _totalMatching,
+                        onLoadMore: _loadMore,
                       ),
                     const SizedBox(height: 32),
                   ],
@@ -583,8 +779,6 @@ class _StudentListViewState extends State<StudentListView> {
               ),
             );
           }
-
-          return const SizedBox.shrink();
         },
       ),
     );

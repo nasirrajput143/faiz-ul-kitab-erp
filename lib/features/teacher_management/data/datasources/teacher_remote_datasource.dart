@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:faiz_ul_kitab/core/audit/audit_logger.dart';
 import 'package:faiz_ul_kitab/core/errors/friendly_error.dart';
 import 'package:faiz_ul_kitab/core/errors/setup_errors.dart';
 import 'package:faiz_ul_kitab/core/network/supabase_client_service.dart';
@@ -121,6 +122,9 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
       // PostgREST insert must throw on failure and never be silently
       // swallowed.
       await _client.from('teachers').insert(teacher.toSupabaseJson());
+      AuditLogger.log(AuditActions.teacherCreated, 'teacher',
+          summary:
+              'Added teacher ${teacher.name} (${teacher.employeeId}, ${teacher.department})');
     } catch (e) {
       if (!isPhase6SetupMissing(e)) rethrow;
       // Phase 6a SQL not run yet: retry without the profile columns
@@ -128,6 +132,9 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
       final coreOnly = teacher.toSupabaseJson()
         ..removeWhere((key, _) => teacherPhase6Columns.contains(key));
       await _client.from('teachers').insert(coreOnly);
+      AuditLogger.log(AuditActions.teacherCreated, 'teacher',
+          summary:
+              'Added teacher ${teacher.name} (${teacher.employeeId}, ${teacher.department})');
       if (teacher.hasPhase6Details) {
         throw const TeacherDetailsNotSavedException();
       }
@@ -157,6 +164,9 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
           .eq('id', teacher.id)
           .select()
           .single();
+      AuditLogger.log(AuditActions.teacherUpdated, 'teacher',
+          entityId: teacher.id,
+          summary: 'Updated teacher ${teacher.name} (${teacher.employeeId})');
       return TeacherModel.fromJson(Map<String, dynamic>.from(data));
     } catch (e) {
       if (!isPhase6SetupMissing(e)) rethrow;
@@ -205,6 +215,8 @@ class TeacherRemoteDataSourceImpl implements TeacherRemoteDataSource {
       throw StateError(
           'Teacher status was not updated. You may not have permission to change it.');
     }
+    AuditLogger.log(AuditActions.teacherUpdated, 'teacher',
+        entityId: teacherId, summary: 'Teacher status changed to $status');
   }
 }
 

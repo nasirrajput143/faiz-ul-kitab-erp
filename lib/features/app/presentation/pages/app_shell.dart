@@ -1,15 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:faiz_ul_kitab/core/push/push_service.dart';
+import 'package:faiz_ul_kitab/core/push/push_status_widget.dart';
 import 'package:faiz_ul_kitab/core/router/route_names.dart';
 import 'package:faiz_ul_kitab/core/ui/organisms/app_drawer.dart';
 import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   final Widget child;
   const AppShell({super.key, required this.child});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  StreamSubscription<dynamic>? _pushSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Foreground push messages show an in-app banner (no-op stream
+    // when push is not configured).
+    _pushSubscription =
+        PushService.instance.foregroundMessages.listen((message) {
+      if (mounted) showPushForegroundBanner(context, message);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSubscription?.cancel();
+    super.dispose();
+  }
 
   String _getHomePathForCurrentRole(BuildContext context) {
     final authState = context.read<AuthBloc>().state;
@@ -59,7 +87,7 @@ class AppShell extends StatelessWidget {
       child: Scaffold(
         drawer: const AppDrawer(),
         body: SafeArea(
-          child: child,
+          child: widget.child,
         ),
       ),
     );
