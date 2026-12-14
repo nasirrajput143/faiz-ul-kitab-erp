@@ -5,8 +5,13 @@ import 'package:faiz_ul_kitab/features/dashboard/data/models/dashboard_stats_mod
 /// Kept free of Supabase/Flutter imports so it can be unit-tested with
 /// plain row maps. The remote datasource only fetches rows and calls this.
 ///
-/// Definitions (Phase 2):
-/// - totalStudents: students with `is_active == true`.
+/// Definitions (Phase 2, count rules aligned with StudentModel in
+/// v1.2.1):
+/// - totalStudents: students not explicitly inactive
+///   (`is_active != false`; a null from legacy rows counts as active,
+///   exactly as StudentModel.fromJson treats it — the strict
+///   `== true` check zeroed the dashboard for such rows while the
+///   student list showed them Active).
 /// - totalStaff: teachers whose `status` is empty/null or "Active"
 ///   (case-insensitive), matching the attendance roster's Active filter
 ///   without zeroing the count when status was never set.
@@ -21,7 +26,11 @@ import 'package:faiz_ul_kitab/features/dashboard/data/models/dashboard_stats_mod
 ///   payment_date are ignored here (they still count as outstanding).
 /// - outstandingFees: sum of `total_amount - paid_amount` over all
 ///   vouchers where that difference is positive.
-/// - hifzStudentsCount: active students with `is_hifz_student == true`.
+/// - hifzStudentsCount: active students flagged `is_hifz_student` OR
+///   whose grade/department mentions hifz/حفظ (same rule as
+///   StudentModel and the student-list Hifz filter).
+/// - pendingLeaveCount: passed through from the datasource's
+///   best-effort leave_applications count (0 when unavailable).
 /// - hifzCompletionsThisMonth: distinct students with a hifz record at
 ///   `current_para >= 30` dated in [now]'s month.
 /// - recentActivities: up to 5 newest real events (admissions, fee
@@ -35,8 +44,10 @@ DashboardStatsModel aggregateDashboardStats({
   required List<Map<String, dynamic>> hifzRecords,
   required List<String> noticeTitles,
   required DateTime now,
+  int pendingLeaveCount = 0,
 }) {
-  final activeStudents = students.where((s) => s['is_active'] == true).toList();
+  final activeStudents =
+      students.where((s) => s['is_active'] != false).toList();
 
   final totalStaff = teachers.where((t) {
     final status = _string(t['status']).trim().toLowerCase();
@@ -74,8 +85,11 @@ DashboardStatsModel aggregateDashboardStats({
     }
   }
 
-  final hifzStudentsCount =
-      activeStudents.where((s) => s['is_hifz_student'] == true).length;
+  final hifzStudentsCount = activeStudents.where((s) {
+    if (s['is_hifz_student'] == true) return true;
+    final grade = _string(s['grade_or_department']).trim().toLowerCase();
+    return grade.contains('hifz') || grade.contains('حفظ');
+  }).length;
 
   final completedThisMonth = <String>{};
   for (final record in hifzRecords) {
@@ -100,6 +114,7 @@ DashboardStatsModel aggregateDashboardStats({
       hifzRecords: hifzRecords,
     ),
     notices: noticeTitles,
+    pendingLeaveCount: pendingLeaveCount,
   );
 }
 

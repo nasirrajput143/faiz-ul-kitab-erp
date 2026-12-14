@@ -12,6 +12,10 @@ class DashboardStats extends Equatable {
   final List<String> recentActivities;
   final List<String> notices;
 
+  /// Leave applications awaiting an admin/principal decision
+  /// (best-effort; 0 when the Phase 7 table is unavailable).
+  final int pendingLeaveCount;
+
   const DashboardStats({
     required this.totalStudents,
     required this.totalStaff,
@@ -23,6 +27,7 @@ class DashboardStats extends Equatable {
     required this.hifzCompletionsThisMonth,
     required this.recentActivities,
     required this.notices,
+    this.pendingLeaveCount = 0,
   });
 
   @override
@@ -37,5 +42,6 @@ class DashboardStats extends Equatable {
         hifzCompletionsThisMonth,
         recentActivities,
         notices,
+        pendingLeaveCount,
       ];
 }

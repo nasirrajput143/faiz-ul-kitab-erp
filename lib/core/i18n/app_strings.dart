@@ -241,6 +241,16 @@ class AppStrings {
       ur: 'ابھی کوئی حالیہ سرگرمی نہیں۔'
     ),
     'hijri_date': (en: 'Hijri Date', ur: 'ہجری تاریخ'),
+    'academics_section': (en: 'Academics', ur: 'تعلیمی امور'),
+    'finance_section': (en: 'Finance', ur: 'مالی امور'),
+    'operations_section': (en: 'Operations', ur: 'انتظامی امور'),
+    'classes_promotion': (en: 'Classes & Promotion', ur: 'کلاسز و ترقی'),
+    'donations_zakat': (en: 'Donations & Zakat', ur: 'عطیات و زکوٰۃ'),
+    'id_cards_certificates': (
+      en: 'ID Cards & Certificates',
+      ur: 'شناختی کارڈ و اسناد'
+    ),
+    'id_cards': (en: 'ID Cards', ur: 'شناختی کارڈز'),
 
     // ---- Settings page ----
     'settings_title': (
@@ -276,5 +286,214 @@ class AppStrings {
     ),
     'save_preferences': (en: 'Save Preferences', ur: 'ترتیبات محفوظ کریں'),
     'system_settings': (en: 'System Settings', ur: 'نظام کی ترتیبات'),
+
+    // ---- Phase 8: Library ----
+    'library': (en: 'Library', ur: 'لائبریری'),
+    'library_catalog': (en: 'Catalog', ur: 'کیٹلاگ'),
+    'library_book': (en: 'Book', ur: 'کتاب'),
+    'library_add_book': (en: 'Add Book', ur: 'کتاب شامل کریں'),
+    'library_book_title': (en: 'Book Title', ur: 'کتاب کا عنوان'),
+    'library_author': (en: 'Author', ur: 'مصنف'),
+    'library_category': (en: 'Category', ur: 'زمرہ'),
+    'library_shelf': (en: 'Shelf', ur: 'الماری / شیلف'),
+    'library_total_copies': (en: 'Total Copies', ur: 'کل کاپیاں'),
+    'library_available': (en: 'available', ur: 'دستیاب'),
+    'library_not_available': (en: 'Not available', ur: 'دستیاب نہیں'),
+    'library_search_hint': (
+      en: 'Search title, author, category, ISBN...',
+      ur: 'عنوان، مصنف، زمرہ یا ISBN تلاش کریں...'
+    ),
+    'library_issue': (en: 'Issue', ur: 'جاری کریں'),
+    'library_issue_book': (en: 'Issue Book', ur: 'کتاب جاری کریں'),
+    'library_issued': (en: 'Issued', ur: 'جاری شدہ'),
+    'library_my_books': (en: 'My Books', ur: 'میری کتابیں'),
+    'library_overdue': (en: 'Overdue', ur: 'تاخیر شدہ'),
+    'library_history': (en: 'History', ur: 'ریکارڈ'),
+    'library_due': (en: 'Due', ur: 'واپسی'),
+    'library_due_date': (en: 'Due Date', ur: 'واپسی کی تاریخ'),
+    'library_days_late': (en: 'days late', ur: 'دن تاخیر'),
+    'library_return': (en: 'Return', ur: 'واپس'),
+    'library_returned': (en: 'Returned', ur: 'واپس ہو گئی'),
+    'library_fine': (en: 'Fine', ur: 'جرمانہ'),
+    'library_fine_unpaid': (en: 'unpaid', ur: 'بقایا'),
+    'library_mark_fine_paid': (
+      en: 'Mark fine paid',
+      ur: 'جرمانہ وصول درج کریں'
+    ),
+
+    // ---- Phase 8A: parent/student portal home ----
+    'select_child': (en: 'Select Child', ur: 'بچہ منتخب کریں'),
+    'fee_dues': (en: 'Fee Dues', ur: 'فیس بقایا جات'),
+    'no_dues': (en: 'No dues', ur: 'کوئی بقایا نہیں'),
+    'due': (en: 'Due', ur: 'واجب الادا'),
+    'overdue': (en: 'Overdue', ur: 'تاخیر شدہ'),
+    'latest_result': (en: 'Latest Result', ur: 'تازہ نتیجہ'),
+    'no_published_result': (
+      en: 'No published result yet',
+      ur: 'ابھی کوئی شائع شدہ نتیجہ نہیں'
+    ),
+    'legacy_result': (en: 'Overall result', ur: 'مجموعی نتیجہ'),
+    'no_records': (en: 'No records', ur: 'ریکارڈ نہیں'),
+    'last_90_days': (en: 'last 90 days', ur: 'گزشتہ 90 دن'),
+    'para': (en: 'Para', ur: 'پارہ'),
+    'completed': (en: 'completed', ur: 'مکمل'),
+    'diary_homework': (en: 'Diary & Homework', ur: 'روزنامچہ و گھر کا کام'),
+    'classwork': (en: 'Classwork', ur: 'کلاس کا کام'),
+    'no_homework': (
+      en: 'No homework assigned yet.',
+      ur: 'ابھی کوئی گھر کا کام نہیں دیا گیا۔'
+    ),
+    'todays_timetable': (en: "Today's Timetable", ur: 'آج کا نظام الاوقات'),
+    'no_classes_today': (
+      en: 'No classes scheduled for today.',
+      ur: 'آج کوئی کلاس مقرر نہیں۔'
+    ),
+    'upcoming_events': (en: 'Upcoming Events', ur: 'آئندہ تقریبات'),
+    'no_upcoming_events': (
+      en: 'No upcoming events or holidays.',
+      ur: 'کوئی آئندہ تقریب یا چھٹی نہیں۔'
+    ),
+    'holiday': (en: 'Holiday', ur: 'چھٹی'),
+    'leave_status': (en: 'Leave Status', ur: 'رخصت کی حالت'),
+    'no_leave_applications': (
+      en: 'No leave applications yet.',
+      ur: 'ابھی کوئی رخصت کی درخواست نہیں۔'
+    ),
+    'fee_payment_history': (
+      en: 'Fee & Payment History',
+      ur: 'فیس و ادائیگی کا ریکارڈ'
+    ),
+    'no_fee_vouchers': (
+      en: 'No fee vouchers yet.',
+      ur: 'ابھی کوئی فیس واؤچر نہیں۔'
+    ),
+    'reversed': (en: 'reversed', ur: 'واپس شدہ'),
+
+    // ---- Phase 8E: Reminder Center ----
+    'reminder_center': (en: 'Reminder Center', ur: 'یاددہانی مرکز'),
+    'reminders': (en: 'Reminders', ur: 'یاددہانیاں'),
+    'todays_absentees': (en: "Today's Absentees", ur: 'آج کے غیر حاضر طلباء'),
+    'fee_defaulters': (en: 'Fee Defaulters', ur: 'فیس نادہندگان'),
+    'pending_leave': (
+      en: 'Pending Leave Applications',
+      ur: 'زیرِ غور رخصت درخواستیں'
+    ),
+    'library_overdue_books': (
+      en: 'Library Books Overdue',
+      ur: 'لائبریری کی تاخیر شدہ کتابیں'
+    ),
+    'queue_push': (en: 'Queue Push', ur: 'پش قطار میں ڈالیں'),
+    'push_queued': (en: 'Push queued', ur: 'پش قطار میں شامل ہو گئی'),
+    'whatsapp_reminder': (en: 'WhatsApp Reminder', ur: 'واٹس ایپ یاددہانی'),
+    'no_reminders': (
+      en: 'Nothing needs a reminder right now. Alhamdulillah!',
+      ur: 'اس وقت کسی یاددہانی کی ضرورت نہیں۔ الحمد للہ!'
+    ),
+    'guardian_phone_missing': (
+      en: 'Guardian mobile number is missing or invalid.',
+      ur: 'سرپرست کا درست موبائل نمبر موجود نہیں ہے۔'
+    ),
+    'whatsapp_open_failed': (
+      en: 'WhatsApp could not be opened.',
+      ur: 'واٹس ایپ نہیں کھل سکا۔'
+    ),
+    // ---- Phase 8 B+C: documents + admissions ----
+    'documents': (en: 'Documents / دستاویزات', ur: 'دستاویزات / Documents'),
+    'document_checklist': (
+      en: 'Required Documents / ضروری دستاویزات',
+      ur: 'ضروری دستاویزات / Required Documents'
+    ),
+    'document_present': (en: 'Present / موجود', ur: 'موجود / Present'),
+    'document_missing': (en: 'Missing / باقی', ur: 'باقی / Missing'),
+    'upload_document': (
+      en: 'Upload Document / دستاویز شامل کریں',
+      ur: 'دستاویز شامل کریں / Upload Document'
+    ),
+    'document_type': (en: 'Document Type / قسم', ur: 'دستاویز کی قسم / Type'),
+    'document_title_optional': (
+      en: 'Title (optional) / عنوان (اختیاری)',
+      ur: 'عنوان (اختیاری) / Title (optional)'
+    ),
+    'no_documents': (
+      en: 'No documents uploaded yet. / ابھی کوئی دستاویز نہیں۔',
+      ur: 'ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی۔'
+    ),
+    'choose_file': (
+      en: 'Choose File (PDF/Image)',
+      ur: 'فائل منتخب کریں (PDF/تصویر)'
+    ),
+    'gallery': (en: 'Gallery / گیلری', ur: 'گیلری / Gallery'),
+    'camera': (en: 'Camera / کیمرہ', ur: 'کیمرہ / Camera'),
+    'admissions': (en: 'Admissions / داخلے', ur: 'داخلے / Admissions'),
+    'admission_applications': (
+      en: 'Admission Applications / داخلہ درخواستیں',
+      ur: 'داخلہ درخواستیں / Admission Applications'
+    ),
+    'new_application': (
+      en: 'New Application / نئی درخواست',
+      ur: 'نئی درخواست / New Application'
+    ),
+    'edit_application': (
+      en: 'Edit Application / درخواست میں ترمیم',
+      ur: 'درخواست میں ترمیم / Edit Application'
+    ),
+    'applicant_name': (
+      en: 'Applicant Name / امیدوار کا نام',
+      ur: 'امیدوار کا نام'
+    ),
+    'father_name': (en: 'Father Name / والد کا نام', ur: 'والد کا نام'),
+    'guardian_phone': (
+      en: 'Guardian Phone / سرپرست کا فون',
+      ur: 'سرپرست کا فون نمبر'
+    ),
+    'desired_class': (en: 'Desired Class / مطلوبہ کلاس', ur: 'مطلوبہ کلاس'),
+    'desired_class_text': (
+      en: 'Class (free text) / کلاس (تحریری)',
+      ur: 'کلاس (تحریری) / Class (free text)'
+    ),
+    'date_of_birth': (en: 'Date of Birth / تاریخ پیدائش', ur: 'تاریخ پیدائش'),
+    'previous_school': (
+      en: 'Previous School / پچھلا مدرسہ/اسکول',
+      ur: 'پچھلا مدرسہ/اسکول'
+    ),
+    'move_to_stage': (en: 'Move to Stage / مرحلہ بدلیں', ur: 'مرحلہ بدلیں'),
+    'waitlist': (en: 'Waitlist / انتظار فہرست', ur: 'انتظار فہرست'),
+    'waitlist_up': (
+      en: 'Move up in waitlist',
+      ur: 'انتظار فہرست میں اوپر کریں'
+    ),
+    'waitlist_down': (
+      en: 'Move down in waitlist',
+      ur: 'انتظار فہرست میں نیچے کریں'
+    ),
+    'convert_to_student': (
+      en: 'Convert to Student / طالب علم بنائیں',
+      ur: 'طالب علم بنائیں / Convert to Student'
+    ),
+    'converted': (en: 'Converted / طالب علم بن گیا', ur: 'طالب علم بن گیا'),
+    'view_student': (
+      en: 'View Student / طالب علم دیکھیں',
+      ur: 'طالب علم دیکھیں'
+    ),
+    'print_admission_form': (
+      en: 'Print Admission Form / داخلہ فارم پرنٹ کریں',
+      ur: 'داخلہ فارم پرنٹ کریں'
+    ),
+    'share_admission_form': (
+      en: 'Share Admission Form / داخلہ فارم بھیجیں',
+      ur: 'داخلہ فارم بھیجیں'
+    ),
+    'no_applications': (
+      en: 'No applications yet. / ابھی کوئی درخواست نہیں۔',
+      ur: 'ابھی کوئی درخواست نہیں ہے۔'
+    ),
+    'admissions_admin_only': (
+      en: 'Admissions are for admin/principal only. / داخلے صرف منتظم/پرنسپل کے لیے ہیں۔',
+      ur: 'داخلے صرف منتظم/پرنسپل کے لیے ہیں۔'
+    ),
+    'next_free_roll_hint': (
+      en: 'Next free roll in the class; you may change it.',
+      ur: 'کلاس کا اگلا خالی رول نمبر؛ آپ بدل سکتے ہیں۔'
+    ),
   };
 }

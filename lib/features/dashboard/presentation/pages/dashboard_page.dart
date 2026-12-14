@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'dart:async';
 
 import 'package:faiz_ul_kitab/core/cache/offline_banner.dart';
+import 'package:faiz_ul_kitab/core/export/id_cert_actions.dart';
+import 'package:faiz_ul_kitab/features/auth/domain/entities/user_profile.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:faiz_ul_kitab/features/auth/presentation/bloc/auth_state.dart';
 import 'package:faiz_ul_kitab/core/cache/offline_cache.dart';
 import 'package:faiz_ul_kitab/core/i18n/i18n.dart';
 import 'package:faiz_ul_kitab/features/calendar_leave/presentation/widgets/upcoming_events_widget.dart';
@@ -197,103 +201,233 @@ class DashboardView extends StatelessWidget {
                     const UpcomingEventsWidget(),
                     const SizedBox(height: 20),
 
-                    // 2. 10-Tile Master Quick Action Shortcut Matrix
-                    Text(
-                      context.tr('quick_actions'),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    // 2. Grouped module shortcuts (v1.2.1): every
+                    // Phase 6/7 module is reachable from the dashboard,
+                    // grouped Academics / Finance / Operations with
+                    // the same role visibility as the drawer + router.
+                    BlocBuilder<AuthBloc, AuthState>(
+                      builder: (context, authState) {
+                        final role = authState is AuthenticatedState
+                            ? authState.user.role
+                            : UserRole.admin;
+                        final isAdmin = role == UserRole.admin;
+                        final isAdminOrPrincipal =
+                            isAdmin || role == UserRole.principal;
+                        final isFinanceRole =
+                            isAdminOrPrincipal || role == UserRole.accountant;
+
+                        ShortcutItem tile(
+                          String key,
+                          String urduLabel,
+                          IconData icon,
+                          Color color,
+                          VoidCallback onTap, {
+                          String? badge,
+                        }) {
+                          return ShortcutItem(
+                            label: context.tr(key),
+                            urduLabel: context.isUrdu ? null : urduLabel,
+                            icon: icon,
+                            color: color,
+                            badgeText: badge,
+                            onTap: onTap,
+                          );
+                        }
+
+                        void go(String route) => context.pushNamed(route);
+
+                        final academics = <ShortcutItem>[
+                          tile(
+                              'students_list',
+                              'طلباء ڈائریکٹری',
+                              Icons.school_rounded,
+                              AppColors.primary,
+                              () => go(RouteNames.studentsList),
+                              badge: '${stats.totalStudents}'),
+                          if (isAdminOrPrincipal)
+                            tile(
+                                'admissions',
+                                'داخلے',
+                                Icons.how_to_reg_rounded,
+                                Colors.teal.shade800,
+                                () => go(RouteNames.admissions)),
+                          tile(
+                              'faculty_staff',
+                              'اساتذہ و عملہ',
+                              Icons.badge_rounded,
+                              Colors.indigo,
+                              () => go(RouteNames.teachersList),
+                              badge: '${stats.totalStaff}'),
+                          tile(
+                              'classes_promotion',
+                              'کلاسز و ترقی',
+                              Icons.class_rounded,
+                              Colors.deepPurple,
+                              () => go(RouteNames.structureManagement)),
+                          tile(
+                              'attendance',
+                              'حاضری ریکارڈ',
+                              Icons.fact_check_rounded,
+                              Colors.teal,
+                              () => go(RouteNames.attendanceSummary),
+                              badge: '${stats.studentAttendancePercentage}%'),
+                          tile(
+                              'hifz_progress',
+                              'حفظ و ناظرہ',
+                              Icons.menu_book_rounded,
+                              AppColors.accent,
+                              () => go(RouteNames.hifzProgress),
+                              badge: '${stats.hifzStudentsCount}'),
+                          tile('exams', 'امتحانات', Icons.assignment_rounded,
+                              Colors.purple, () => go(RouteNames.exams)),
+                          tile(
+                              'exam_results',
+                              'امتحانی نتائج',
+                              Icons.grade_rounded,
+                              Colors.purple.shade300,
+                              () => go(RouteNames.academicResults)),
+                          tile(
+                              'timetable',
+                              'نظام الاوقات',
+                              Icons.schedule_rounded,
+                              Colors.blue,
+                              () => go(RouteNames.timetableSchedule)),
+                          tile('library', 'لائبریری',
+                              Icons.local_library_rounded, Colors.brown.shade600,
+                              () => go(RouteNames.library)),
+                          if (isFinanceRole)
+                            tile(
+                                'id_cards_certificates',
+                                'شناختی کارڈ و اسناد',
+                                Icons.workspace_premium_rounded,
+                                Colors.brown,
+                                () => _showIdCardsCertificates(context)),
+                        ];
+
+                        final finance = <ShortcutItem>[
+                          if (isFinanceRole) ...[
+                            tile(
+                                'finance_ledger',
+                                'مالیات و کھاتہ',
+                                Icons.account_balance_wallet_rounded,
+                                Colors.green.shade700,
+                                () => go(RouteNames.financeOverview)),
+                            tile(
+                                'fee_vouchers',
+                                'فیس واؤچر',
+                                Icons.receipt_long_rounded,
+                                Colors.amber.shade900,
+                                () => go(RouteNames.feeVouchers),
+                                badge: stats.outstandingFees > 0
+                                    ? formatPkrCompact(stats.outstandingFees)
+                                    : null),
+                            tile(
+                                'payroll',
+                                'تنخواہیں',
+                                Icons.payments_rounded,
+                                Colors.teal.shade700,
+                                () => go(RouteNames.payroll)),
+                            tile(
+                                'donations_zakat',
+                                'عطیات و زکوٰۃ',
+                                Icons.volunteer_activism_rounded,
+                                Colors.pink.shade700,
+                                () => go(RouteNames.donations)),
+                          ],
+                          tile(
+                              'reports_export',
+                              'رپورٹس و اعدادوشمار',
+                              Icons.analytics_rounded,
+                              Colors.deepOrange,
+                              () => go(RouteNames.reportsOverview)),
+                        ];
+
+                        final operations = <ShortcutItem>[
+                          tile(
+                              'calendar',
+                              'کیلنڈر',
+                              Icons.calendar_month_rounded,
+                              Colors.blue.shade700,
+                              () => go(RouteNames.calendar)),
+                          if (role != UserRole.accountant)
+                            tile(
+                                'leave_applications',
+                                'رخصت کی درخواستیں',
+                                Icons.event_note_rounded,
+                                Colors.orange.shade800,
+                                () => go(RouteNames.leaveApplications),
+                                badge: isAdminOrPrincipal &&
+                                        stats.pendingLeaveCount > 0
+                                    ? '${stats.pendingLeaveCount}'
+                                    : null),
+                          tile(
+                              'notices',
+                              'اعلانات',
+                              Icons.campaign_rounded,
+                              Colors.cyan.shade800,
+                              () => go(RouteNames.notices)),
+                          if (isAdminOrPrincipal) ...[
+                            tile(
+                                'import',
+                                'امپورٹ کریں',
+                                Icons.upload_file_rounded,
+                                Colors.indigo.shade400,
+                                () => go(RouteNames.dataImport)),
+                            tile(
+                                'reminder_center',
+                                'یاددہانی مرکز',
+                                Icons.notifications_active_rounded,
+                                Colors.deepOrange.shade700,
+                                () => go(RouteNames.reminders)),
+                            tile(
+                                'audit_log',
+                                'آڈٹ لاگ',
+                                Icons.fact_check_outlined,
+                                Colors.blueGrey.shade700,
+                                () => go(RouteNames.auditLog)),
+                          ],
+                          if (isAdmin)
+                            tile(
+                                'backup',
+                                'بیک اپ',
+                                Icons.backup_rounded,
+                                Colors.green.shade900,
+                                () => go(RouteNames.backupExport)),
+                          tile(
+                              'system_settings',
+                              'ترتیبات',
+                              Icons.settings_rounded,
+                              Colors.blueGrey,
+                              () => go(RouteNames.settings)),
+                        ];
+
+                        Widget section(String key, List<ShortcutItem> items) {
+                          if (items.isEmpty) return const SizedBox.shrink();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr(key),
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 12),
+                              PortalShortcutGrid(items: items),
+                              const SizedBox(height: 20),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            section('academics_section', academics),
+                            section('finance_section', finance),
+                            section('operations_section', operations),
+                          ],
+                        );
+                      },
                     ),
-                    const SizedBox(height: 12),
-                    PortalShortcutGrid(
-                      items: [
-                        ShortcutItem(
-                          label: context.tr('students_list'),
-                          urduLabel: context.isUrdu ? null : 'طلباء ڈائریکٹری',
-                          icon: Icons.school_rounded,
-                          color: AppColors.primary,
-                          badgeText: '${stats.totalStudents}',
-                          onTap: () =>
-                              context.pushNamed(RouteNames.studentsList),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('faculty_staff'),
-                          urduLabel: context.isUrdu ? null : 'اساتذہ و عملہ',
-                          icon: Icons.badge_rounded,
-                          color: Colors.indigo,
-                          badgeText: '${stats.totalStaff}',
-                          onTap: () =>
-                              context.pushNamed(RouteNames.teachersList),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('attendance'),
-                          urduLabel: context.isUrdu ? null : 'حاضری ریکارڈ',
-                          icon: Icons.fact_check_rounded,
-                          color: Colors.teal,
-                          badgeText: '${stats.studentAttendancePercentage}%',
-                          onTap: () =>
-                              context.pushNamed(RouteNames.attendanceSummary),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('hifz_progress'),
-                          urduLabel: context.isUrdu ? null : 'حفظ و ناظرہ',
-                          icon: Icons.menu_book_rounded,
-                          color: AppColors.accent,
-                          badgeText: '${stats.hifzStudentsCount}',
-                          onTap: () =>
-                              context.pushNamed(RouteNames.hifzProgress),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('exam_results'),
-                          urduLabel: context.isUrdu ? null : 'امتحانی نتائج',
-                          icon: Icons.grade_rounded,
-                          color: Colors.purple,
-                          onTap: () =>
-                              context.pushNamed(RouteNames.academicResults),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('timetable'),
-                          urduLabel: context.isUrdu ? null : 'نظام الاوقات',
-                          icon: Icons.schedule_rounded,
-                          color: Colors.blue,
-                          onTap: () =>
-                              context.pushNamed(RouteNames.timetableSchedule),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('finance_ledger'),
-                          urduLabel: context.isUrdu ? null : 'مالیات و کھاتہ',
-                          icon: Icons.account_balance_wallet_rounded,
-                          color: Colors.green.shade700,
-                          onTap: () =>
-                              context.pushNamed(RouteNames.financeOverview),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('fee_vouchers'),
-                          urduLabel: context.isUrdu ? null : 'فیس واؤچر',
-                          icon: Icons.receipt_long_rounded,
-                          color: Colors.amber.shade900,
-                          onTap: () =>
-                              context.pushNamed(RouteNames.feeVouchers),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('reports_export'),
-                          urduLabel:
-                              context.isUrdu ? null : 'رپورٹس و اعدادوشمار',
-                          icon: Icons.analytics_rounded,
-                          color: Colors.deepOrange,
-                          onTap: () =>
-                              context.pushNamed(RouteNames.reportsOverview),
-                        ),
-                        ShortcutItem(
-                          label: context.tr('system_settings'),
-                          urduLabel: context.isUrdu ? null : 'ترتیبات',
-                          icon: Icons.settings_rounded,
-                          color: Colors.blueGrey,
-                          onTap: () => context.pushNamed(RouteNames.settings),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
 
                     // 3. Top Primary Metric Cards Grid
                     Text(
@@ -383,6 +517,38 @@ class DashboardView extends StatelessWidget {
 
           return const SizedBox.shrink();
         },
+      ),
+    );
+  }
+
+  /// ID cards / certificates live in dialogs (no dedicated route),
+  /// so the dashboard tile opens a small chooser reusing the same
+  /// actions as the student list and drawer.
+  void _showIdCardsCertificates(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.badge_rounded),
+              title: Text(sheetContext.tr('id_cards')),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                showBulkStudentIdCardsDialog(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.workspace_premium_rounded),
+              title: Text(sheetContext.tr('certificates')),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                showCertificateDialog(context);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -608,7 +774,8 @@ class DashboardView extends StatelessWidget {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: notices.isEmpty
               ? ListTile(
-                  leading: const Icon(Icons.campaign_rounded, color: Colors.grey),
+                  leading:
+                      const Icon(Icons.campaign_rounded, color: Colors.grey),
                   title: Text(context.tr('no_notices')),
                 )
               : ListView.separated(

@@ -365,3 +365,37 @@ screens show an Urdu setup message naming the file, attendance and
 everything else behave as before, and audit logging silently skips.
 CSV import, backup export, pagination, offline cache and the
 Urdu/RTL + Hijri features need no SQL.
+
+## Phase 8 — admissions, library, documents, notifications (one SQL file)
+
+Run **`phase8_daily.sql`** in the SQL Editor, after all Phase 7
+files, then run the read-only **`phase8_verify.sql`** — every row
+should say `OK`. Full order:
+
+`phase1_missing_tables` → `phase1_rls_policies` →
+`phase3_parent_links` → `fix_table_grants` →
+`phase5_trust_foundation` → `phase6a_structure` →
+`phase6b_finance` → `phase6c_exams_hifz` → `phase7_operations`
+→ `phase7_verify` (check only) → **`phase8_daily`** →
+`phase8_verify` (check only).
+
+It creates `admission_applications` (admission enquiries moving
+inquiry → applied → test → interview → accepted/rejected/
+waitlisted, admin/principal only),
+`library_books` + `library_issues` (catalog and student/teacher
+loans; admin/principal/teacher manage, student reads own loans,
+parent reads linked children's; optional per-day fine in
+`institution_settings.library_fine_per_day`, default **0 = off**),
+`documents` metadata plus the **private** Storage bucket
+**`documents`** (B-form/CNIC/certificates via signed URLs;
+admin/principal manage, teacher manages own uploads, parent reads
+linked children's, student reads own), and `notifications` (the notification queue)
+(one row per recipient; admin/principal insert/read, each user
+reads their own). Idempotent and additive; if the bucket insert
+fails on your project, create it by hand — Dashboard → Storage →
+New bucket → name `documents`, Public **OFF** — then re-run the
+file so the policies apply.
+
+Before this SQL is run the app still works: the new Phase 8
+screens show an Urdu setup message naming the file, and everything
+existing behaves as before.

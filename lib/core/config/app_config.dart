@@ -1,6 +1,6 @@
 class AppConfig {
   static const String appName = 'Faiz-ul-Kitab';
-  static const String appVersion = '1.2.0';
+  static const String appVersion = '1.3.0';
   static const bool enableLogging = true;
   static const String supabaseUrl = 'https://jscuwllgnxdegsiulsbo.supabase.co';
   static const String supabaseAnonKey =

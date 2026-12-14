@@ -174,4 +174,22 @@ class RouteNames {
 
   static const String auditLog = 'auditLog';
   static const String auditLogPath = '/settings/audit';
+
+  // Phase 8: library (catalog + issue/return). All roles may open
+  // it; manage actions are admin/principal/teacher in page + RLS,
+  // student/parent see their own loans.
+  static const String library = 'library';
+  static const String libraryPath = '/library';
+
+  // Phase 8 B+C admissions pipeline. Admin/principal only (enforced
+  // in AppRouter._isPathAllowedForRole and again by RLS); accountant
+  // is deliberately excluded.
+  static const String admissions = 'admissions';
+  static const String admissionsPath = '/admissions';
+
+  // Phase 8E Reminder Center. Admin/principal only (enforced in
+  // AppRouter._isPathAllowedForRole, again in the page, and by RLS);
+  // accountant is deliberately excluded.
+  static const String reminders = 'reminders';
+  static const String remindersPath = '/reminders';
 }

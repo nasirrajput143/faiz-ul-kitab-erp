@@ -32,6 +32,7 @@ import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
 import 'package:faiz_ul_kitab/features/structure_management/data/datasources/structure_remote_datasource.dart';
 import 'package:faiz_ul_kitab/features/structure_management/domain/entities/structure.dart';
 import 'package:faiz_ul_kitab/features/structure_management/presentation/widgets/class_section_picker.dart';
+import 'package:faiz_ul_kitab/features/documents/presentation/widgets/documents_section.dart';
 
 class StudentProfilePage extends StatefulWidget {
   final String studentId;
@@ -468,6 +469,18 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                             // 2. Identity Card
                             _buildIdentityCard(context, theme, isDark, canEdit),
                             const SizedBox(height: 16),
+
+                            // Phase 8B documents + required checklist
+                            // (admin/principal only).
+                            if (canEdit) ...[
+                              DocumentsSection(
+                                ownerType: 'student',
+                                ownerId: _student!.id,
+                                ownerName: _student!.fullName,
+                                canManage: canEdit,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
 
                             // 3. Quick Stats Grid
                             _buildQuickStatsGrid(context, theme),

@@ -19,6 +19,7 @@ import 'package:faiz_ul_kitab/core/ui/molecules/person_avatar.dart';
 import 'package:faiz_ul_kitab/core/utils/money_format.dart';
 import 'package:faiz_ul_kitab/core/validation.dart';
 import 'package:faiz_ul_kitab/features/teacher_management/data/models/teacher_model.dart';
+import 'package:faiz_ul_kitab/features/documents/presentation/widgets/documents_section.dart';
 
 class TeacherProfilePage extends StatefulWidget {
   final String teacherId;
@@ -451,6 +452,17 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
             ),
           ),
           const SizedBox(height: 24),
+
+          // Phase 8B documents (admin/principal only).
+          if (_canManageStatus) ...[
+            DocumentsSection(
+              ownerType: 'teacher',
+              ownerId: teacher.id,
+              ownerName: teacher.name,
+              canManage: _canManageStatus,
+            ),
+            const SizedBox(height: 24),
+          ],
 
           // 4. Assigned Timetable Schedule
           Row(

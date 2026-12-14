@@ -415,6 +415,18 @@ class AppDrawer extends StatelessWidget {
                 children: [
                   tile(Icons.calendar_month_rounded, 'calendar',
                       RouteNames.calendar),
+                  // Phase 8: library for every role (manage actions
+                  // gated in page + RLS); admissions + Reminder
+                  // Center admin/principal only.
+                  tile(Icons.local_library_rounded, 'library',
+                      RouteNames.library),
+                  if (role == UserRole.admin ||
+                      role == UserRole.principal) ...[
+                    tile(Icons.how_to_reg_rounded, 'admissions',
+                        RouteNames.admissions),
+                    tile(Icons.notifications_active_rounded,
+                        'reminder_center', RouteNames.reminders),
+                  ],
                   if (role != UserRole.accountant)
                     tile(Icons.event_note_rounded, 'leave_applications',
                         RouteNames.leaveApplications),

@@ -57,6 +57,9 @@ import 'package:faiz_ul_kitab/features/calendar_leave/presentation/pages/leave_a
 import 'package:faiz_ul_kitab/features/data_tools/presentation/pages/import_page.dart';
 import 'package:faiz_ul_kitab/features/data_tools/presentation/pages/backup_page.dart';
 import 'package:faiz_ul_kitab/features/audit_log/presentation/pages/audit_log_page.dart';
+import 'package:faiz_ul_kitab/features/admissions/presentation/pages/admissions_page.dart';
+import 'package:faiz_ul_kitab/features/library/presentation/pages/library_page.dart';
+import 'package:faiz_ul_kitab/features/reminders/presentation/pages/reminder_center_page.dart';
 
 class AppRouter {
   static String _defaultLocationForRole(UserRole role) {
@@ -89,11 +92,22 @@ class AppRouter {
         location == RouteNames.auditLogPath) {
       return role == UserRole.admin || role == UserRole.principal;
     }
+    // Phase 8 admissions pipeline: admin/principal only.
+    if (location == RouteNames.admissionsPath) {
+      return role == UserRole.admin || role == UserRole.principal;
+    }
+    // Phase 8E Reminder Center: admin/principal only.
+    if (location == RouteNames.remindersPath) {
+      return role == UserRole.admin || role == UserRole.principal;
+    }
     if (location == RouteNames.leaveApplicationsPath) {
       return role != UserRole.accountant;
     }
     if (location == RouteNames.calendarPath) {
       return true; // Audience filtering happens in page + RLS.
+    }
+    if (location == RouteNames.libraryPath) {
+      return true; // Manage actions + own-loan scoping in page + RLS.
     }
 
     if (role == UserRole.admin ||
@@ -489,6 +503,21 @@ class AppRouter {
               path: RouteNames.auditLogPath,
               name: RouteNames.auditLog,
               builder: (context, state) => const AuditLogPage(),
+            ),
+            GoRoute(
+              path: RouteNames.admissionsPath,
+              name: RouteNames.admissions,
+              builder: (context, state) => const AdmissionsPage(),
+            ),
+            GoRoute(
+              path: RouteNames.libraryPath,
+              name: RouteNames.library,
+              builder: (context, state) => const LibraryPage(),
+            ),
+            GoRoute(
+              path: RouteNames.remindersPath,
+              name: RouteNames.reminders,
+              builder: (context, state) => const ReminderCenterPage(),
             ),
           ],
         ),

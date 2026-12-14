@@ -66,6 +66,20 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
         .where((title) => title.isNotEmpty)
         .toList();
 
+    // Pending-leave badge: best-effort only. The Phase 7 table may
+    // not exist yet (SQL not run) or RLS may hide rows from this
+    // role — either way the dashboard itself must still load.
+    var pendingLeaveCount = 0;
+    try {
+      final pending = await client
+          .from('leave_applications')
+          .select('id')
+          .eq('status', 'pending');
+      pendingLeaveCount = (pending as List).length;
+    } catch (_) {
+      pendingLeaveCount = 0;
+    }
+
     return aggregateDashboardStats(
       students: _rows(results[0]),
       teachers: _rows(results[1]),
@@ -74,6 +88,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
       hifzRecords: _rows(results[4]),
       noticeTitles: noticeTitles,
       now: now,
+      pendingLeaveCount: pendingLeaveCount,
     );
   }
 }

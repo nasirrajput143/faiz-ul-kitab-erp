@@ -12,6 +12,7 @@ class DashboardStatsModel extends DashboardStats {
     required super.hifzCompletionsThisMonth,
     required super.recentActivities,
     required super.notices,
+    super.pendingLeaveCount,
   });
 
   factory DashboardStatsModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +33,7 @@ class DashboardStatsModel extends DashboardStats {
               ?.map((e) => e.toString())
               .toList() ??
           [],
+      pendingLeaveCount: json['pending_leave_count'] as int? ?? 0,
       notices: (json['notices'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
@@ -51,6 +53,7 @@ class DashboardStatsModel extends DashboardStats {
       'hifz_completions_this_month': hifzCompletionsThisMonth,
       'recent_activities': recentActivities,
       'notices': notices,
+      'pending_leave_count': pendingLeaveCount,
     };
   }
 }

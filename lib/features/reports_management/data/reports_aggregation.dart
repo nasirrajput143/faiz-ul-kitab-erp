@@ -204,9 +204,14 @@ ReportItemModel _academicReport(
   List<Map<String, dynamic>> hifzRecords,
   DateTime now,
 ) {
-  final hifzStudents = students
-      .where((s) => s['is_active'] == true && s['is_hifz_student'] == true)
-      .length;
+  // Same count rules as the dashboard / StudentModel: null is_active
+  // counts as active; hifz by flag or grade/department text.
+  final hifzStudents = students.where((s) {
+    if (s['is_active'] == false) return false;
+    if (s['is_hifz_student'] == true) return true;
+    final grade = _string(s['grade_or_department']).trim().toLowerCase();
+    return grade.contains('hifz') || grade.contains('حفظ');
+  }).length;
 
   final completedThisMonth = <String>{};
   final completedTotal = <String>{};

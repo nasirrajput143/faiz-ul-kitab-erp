@@ -45,7 +45,9 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
     // Attendance uses a gte/lt month range, which works whether the
     // `date` column is a Postgres date or a timestamp.
     final results = await Future.wait<dynamic>([
-      client.from('students').select('id, is_hifz_student, is_active'),
+      client
+          .from('students')
+          .select('id, is_hifz_student, is_active, grade_or_department'),
       client.from('teachers').select('id, status, department'),
       client
           .from('attendance_records')

@@ -147,4 +147,44 @@ void main() {
     expect(stats.recentActivities,
         contains('Fee payment received: Ahmed (Roll #101) — Rs. 5000'));
   });
+
+  test('null is_active counts as active; grade-text hifz counts', () {
+    final stats = aggregateDashboardStats(
+      students: const [
+        {
+          'full_name': 'huzaifa',
+          'grade_or_department': 'hifz',
+          'is_hifz_student': null,
+          'is_active': null,
+          'admission_date': '2026-12-13',
+        },
+        {
+          'full_name': 'Maryam',
+          'grade_or_department': 'حفظ',
+          'is_hifz_student': false,
+          'is_active': true,
+          'admission_date': '2026-12-12',
+        },
+        {
+          'full_name': 'Inactive Hifz',
+          'grade_or_department': 'Hifz Dept',
+          'is_hifz_student': true,
+          'is_active': false,
+          'admission_date': '2026-12-11',
+        },
+      ],
+      teachers: const [],
+      attendanceToday: const [],
+      feeVouchers: const [],
+      hifzRecords: const [],
+      noticeTitles: const [],
+      now: now,
+      pendingLeaveCount: 4,
+    );
+
+    expect(stats.totalStudents, equals(2));
+    expect(stats.hifzStudentsCount, equals(2));
+    expect(stats.pendingLeaveCount, equals(4));
+    expect(stats.recentActivities, contains('New admission: huzaifa (hifz)'));
+  });
 }
